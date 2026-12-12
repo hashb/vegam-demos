@@ -1,5 +1,5 @@
 // Motion planning of one pick-and-place cycle: geometry (IK, VAMP), then time
-// parametrization (vegam). Runs in a web worker (planner-worker.js) and in
+// parametrization (vegam TOPPRA3 or TOPPRA). Runs in a worker and in
 // Node.js for tests.
 //
 // A cycle starts at rest with the suction cup on an item, and ends at rest on
@@ -18,8 +18,10 @@ import { ik, linearIk, tcpPose, translation, column, buildVegamChain, DOF } from
 import { obstacles, TOTES, toteRim, HOME } from './cell.js';
 
 const OFF = 100;  // scale of a limit that is switched off on part of the path
+const DOWN = [0, 0, -1];
 
 export const DEFAULT_SETTINGS = {
+  topDown: true,        // vertical cup axis from contact through release
   transfer: 'via',      // 'via': straight or via point, VAMP-checked; 'rrtc': VAMP RRT-Connect
   blend: true,          // one blended path through all waypoints
   tolerance: 0.15,      // blend tolerance per joint [rad]
@@ -58,18 +60,31 @@ export function createPlanner({ vegam, vamp, limits }) {
   };
 
   // IK with the elbow up, closest to `ref`.
-  function solveIk(p, approach, ref, { requireValid = true } = {}) {
+  function solveIk(p, approach, ref, { requireValid = true, vertical = false } = {}) {
     let best = null;
     const seeds = [ref, ...[-2.5, -1.5, -0.5, 0.5, 1.5, 2.5].map((pan) => [pan, ...HOME.slice(1)])];
     for (const seed of seeds) {
       const r = ik(p, approach, seed);
       if (!r.ok) continue;
       if (r.q[2] < 0.05) continue;  // elbow down
+      if (vertical && !isVertical(r.q)) continue;
       if (requireValid && !valid(r.q)) continue;
       const cost = r.q.reduce((s, v, i) => s + (v - ref[i]) ** 2, 0);
       if (!best || cost < best.cost) best = { q: Array.from(r.q), cost };
     }
     return best && best.q;
+  }
+
+  // On the UR5's elbow-up, wrist-down branch the two conditions for a
+  // downward tool axis are affine. Straight segments and corner blends
+  // therefore preserve them. Wrist roll remains free.
+  function isVertical(q) {
+    return Math.abs(q[1] + q[2] + q[3] + Math.PI / 2) < 1e-4 &&
+      Math.abs(q[4] + Math.PI / 2) < 1e-4;
+  }
+  function projectVertical(q) {
+    q[3] = -Math.PI / 2 - q[1] - q[2];
+    q[4] = -Math.PI / 2;
   }
 
   // VAMP checks the robot (with its gripper model). The held item and the
@@ -105,51 +120,57 @@ export function createPlanner({ vegam, vamp, limits }) {
   function pathClear(path, reach) {
     for (let i = 0; i + 1 < path.length; ++i) {
       if (!segmentClear(path[i], path[i + 1], reach)) return false;
-      if (i > 0 && i + 1 < path.length) {
-        const va = vec(path[i]), vb = vec(path[i + 1]);
-        const ok = vamp.validate_motion(va, vb, env);
-        va.delete(); vb.delete();
-        if (!ok) return false;
-      } else {
-        const va = vec(path[i]), vb = vec(path[i + 1]);
-        const ok = vamp.validate_motion(va, vb, env);
-        va.delete(); vb.delete();
-        if (!ok) return false;
-      }
+      const va = vec(path[i]), vb = vec(path[i + 1]);
+      const ok = vamp.validate_motion(va, vb, env);
+      va.delete(); vb.delete();
+      if (!ok) return false;
     }
     return true;
   }
 
   // Collision-free joint path from a to b (both included): straight, then
   // over a via point above the divider, then VAMP's RRT-Connect.
-  function connect(a, b, stats, reach = 0, method = 'via') {
+  function connect(a, b, stats, reach = 0, method = 'via', vertical = false) {
     const t0 = performance.now();
     try {
-      if (method === 'via') {
-        if (pathClear([a, b], reach)) {
-          stats.methods.push('straight');
-          return [a, b];
-        }
-        const pa = translation(tcpPose(a)), pb = translation(tcpPose(b));
-        for (const h of [0.1, 0.2, 0.3]) {
-          const pv = [(pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2, dividerTop + reach + h];
-          const via = solveIk(pv, [0, 0, -1], a.map((v, i) => (v + b[i]) / 2));
-          if (via && pathClear([a, via, b], reach)) {
-            stats.methods.push('via point');
-            return [a, via, b];
+      // RRT-Connect samples in six dimensions. Project intermediate states
+      // before rechecking the whole path, including the payload clearance.
+      function tryRrt() {
+        for (let attempt = 0; attempt < 6; ++attempt) {
+          const path = rrt(a, b, stats);
+          if (!path) continue;
+          if (vertical) {
+            path.slice(1, -1).forEach(projectVertical);
+            if (path.some(q => Math.abs(q[3]) > Math.PI)) continue;
+          }
+          if (pathClear(path, reach)) {
+            stats.methods.push('RRT-Connect');
+            return path;
           }
         }
       }
-      let best = null;
-      for (let attempt = 0; attempt < 6; ++attempt) {
-        const path = rrt(a, b, stats);
-        if (!path) continue;
-        best = path;
-        if (pathClear(path, reach)) break;
+      if (method === 'rrtc') {
+        const path = tryRrt();
+        if (path) return path;
       }
-      if (!best) throw new Error('VAMP found no collision-free path');
-      stats.methods.push('RRT-Connect');
-      return best;
+      if (pathClear([a, b], reach)) {
+        stats.methods.push('straight');
+        return [a, b];
+      }
+      const pa = translation(tcpPose(a)), pb = translation(tcpPose(b));
+      for (const h of [0.1, 0.2, 0.3]) {
+        const pv = [(pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2, dividerTop + reach + h];
+        const via = solveIk(pv, DOWN, a.map((v, i) => (v + b[i]) / 2), { vertical });
+        if (via && pathClear([a, via, b], reach)) {
+          stats.methods.push('via point');
+          return [a, via, b];
+        }
+      }
+      if (method !== 'rrtc') {
+        const path = tryRrt();
+        if (path) return path;
+      }
+      throw new Error('VAMP found no collision-free path');
     } finally {
       stats.vampMs += performance.now() - t0;
     }
@@ -205,6 +226,9 @@ export function createPlanner({ vegam, vamp, limits }) {
     };
 
     let qFrom = req.qStart;
+    // A setting change cannot rotate a grasp that's already been planned.
+    const vertical = !!req.carry && (req.carry.topDown ?? s.topDown);
+    if (vertical && !isVertical(qFrom)) throw new Error('Top-down carry requires a vertical grasp');
     // Depart: back off along the approach direction, then straight up until
     // the item (or the cup) clears the tote rim. Also used to leave a tote
     // without an item.
@@ -231,21 +255,31 @@ export function createPlanner({ vegam, vamp, limits }) {
     }
     if (req.carry) {
       // Transfer to the release pose over the target tote.
-      const qDrop = solveIk(req.drop, [0, 0, -1], qFrom);
+      const qDrop = solveIk(req.drop, DOWN, qFrom, { vertical });
       if (!qDrop) throw new Error('release pose unreachable');
-      const tr = connect(qFrom, qDrop, stats, req.carry.height, s.transfer);
+      const tr = connect(qFrom, qDrop, stats, req.carry.height, s.transfer, vertical);
       push(tr, { carry: true, linear: false });
       release = wps.length - 1;
       qFrom = qDrop;
+      if (vertical) {
+        // A fly-by blend reaches into the next segment. Keep its outgoing
+        // tangent vertical too, even for an unconstrained RRT return home.
+        const [x, y, z] = req.drop;
+        const exit = solveIk([x, y, z + 0.09], DOWN, qDrop, { vertical });
+        if (!exit || !pathClear([qDrop, exit], 0)) throw new Error('release exit unreachable');
+        push([qDrop, exit], { carry: false, linear: false });
+        qFrom = exit;
+      }
     }
 
     if (req.next) {
-      const { point, normal } = req.next;
+      const { point } = req.next;
+      const normal = s.topDown ? [0, 0, 1] : req.next.normal;
       const a = normal.map((v) => -v);
       const pa = point.map((v, i) => v + normal[i] * s.approachDistance);
       const zClear = toteRim(TOTES.source) + 0.04;
       const pt = [pa[0], pa[1], Math.max(zClear, pa[2])];
-      const qTop = solveIk(pt, a, qFrom);
+      const qTop = solveIk(pt, a, qFrom, { vertical: s.topDown });
       if (!qTop) throw new Error('pre-grasp pose unreachable');
       const tr = connect(qFrom, qTop, stats, 0, s.transfer);
       push(tr, { carry: false, linear: false });
@@ -265,7 +299,10 @@ export function createPlanner({ vegam, vamp, limits }) {
     }
     stats.geometryMs = performance.now() - t0 - stats.vampMs;
     stats.vias = wps.length;
-    return { waypoints: wps, labels, keys, release, stats };
+    if (vertical && wps.slice(0, release + 2).some(q => !isVertical(q)))
+      throw new Error('Top-down carry left the vertical IK branch');
+    if (req.next && s.topDown && !isVertical(wps.at(-1))) throw new Error('Top-down grasp unreachable');
+    return { waypoints: wps, labels, keys, release, vertical, stats };
   }
 
   // ---------------------------------------------------------------------------
@@ -312,7 +349,8 @@ export function createPlanner({ vegam, vamp, limits }) {
     const c = new vegam.Constraints();
     if (s.jointVelocity) c.jointVelocity(lim.velocity);
     if (s.jointAcceleration) c.jointAcceleration(lim.acceleration);
-    if (s.jointJerk) {
+    const jerkLimited = s.mode !== 'toppra';
+    if (jerkLimited && s.jointJerk) {
       const k = s.carryJerkScale;
       if (k !== 1 && labels.some((l) => l.carry)) {
         const z = [[s0, s1, 1], ...segZones(sPos, labels, (l) => l.carry, k)];
@@ -324,31 +362,33 @@ export function createPlanner({ vegam, vamp, limits }) {
     // TCP speed: carrying, linear moves and around a release on the fly,
     // whichever limit is lowest.
     const speedZones = [];
+    let releaseZone = null;
     if (s.carryTcpSpeed.on) speedZones.push(...segZones(sPos, labels, (l) => l.carry, s.carryTcpSpeed.limit));
     if (s.linearSpeed.on) speedZones.push(...segZones(sPos, labels, (l) => l.linear, s.linearSpeed.limit));
     if (s.releaseSpeed.on && releaseIdx != null && releaseIdx > 0 && releaseIdx < sPos.length - 1) {
       const sr = sPos[releaseIdx];
       const before = Math.min(s.releaseWindow, 0.5 * (sr - sPos[releaseIdx - 1]));
       const after = Math.min(s.releaseWindow, 0.5 * (sPos[releaseIdx + 1] - sr));
-      speedZones.push([sr - before, sr + after, s.releaseSpeed.limit]);
+      releaseZone = [sr - before, sr + after];
+      speedZones.push([...releaseZone, s.releaseSpeed.limit]);
     }
     if (speedZones.length) c.toolVelocityNorm(chain, 1.0, schedule(speedZones, s0, s1));
     const carryZones = segZones(sPos, labels, (l) => l.carry, 1);
     if (s.carryTcpAcceleration.on && carryZones.length)
       c.toolAccelerationNorm(chain, s.carryTcpAcceleration.limit, schedule(carryZones, s0, s1));
-    if (s.carryTcpJerk.on && carryZones.length)
+    if (jerkLimited && s.carryTcpJerk.on && carryZones.length)
       c.toolJerkNorm(chain, s.carryTcpJerk.limit, schedule(carryZones, s0, s1));
 
-    const r = vegam.plan(path, c, {});
+    const r = vegam.plan(path, c, { algorithm: jerkLimited ? 'toppra3' : 'toppra' });
     c.delete();
     path.delete();
     if (r.path) r.path.delete();
     if (!r.ok) {
       if (r.bestAttempt) r.bestAttempt.delete();
-      throw new Error(`vegam: ${r.status} ${r.message}`);
+      throw new Error(`${jerkLimited ? 'vegam' : 'TOPPRA'} ${r.status} ${r.message}`);
     }
     if (r.bestAttempt) r.bestAttempt.delete();
-    return { traj: r.trajectory, sPos, computeTime: r.computeTime };
+    return { traj: r.trajectory, sPos, computeTime: r.computeTime, releaseZone };
   }
 
   function timeParametrize(geom, settings, dt = 0.004) {
@@ -368,16 +408,18 @@ export function createPlanner({ vegam, vamp, limits }) {
       geom.labels.forEach((l, j) => { if (!l.linear) { all.add(j); all.add(j + 1); } });
       cuts = [...all].sort((a, b) => a - b);
     }
-    const out = { t: [], q: [], qd: [], qdd: [], qddd: [], seg: [] };
+    const out = { t: [], q: [], qd: [], qdd: [], qddd: [], seg: [], progress: [] };
     let tOff = 0;
     let tRelease = null;
+    let releaseRange = null;
     let vegamMs = 0;
     for (let k = 0; k + 1 < cuts.length; ++k) {
       const i0 = cuts[k], i1 = cuts[k + 1];
       const wps = geom.waypoints.slice(i0, i1 + 1);
       const labels = geom.labels.slice(i0, i1);
       const rel = geom.release != null && geom.release > i0 && geom.release < i1 ? geom.release - i0 : null;
-      const { traj, sPos, computeTime } = planPiece(wps, labels, s, lim, rel);
+      const { traj, sPos, computeTime, releaseZone } = planPiece(wps, labels, s, lim, rel);
+      if (releaseZone) releaseRange = releaseZone.map(x => tOff + traj.timeAtPathPosition(x));
       vegamMs += computeTime * 1e3;
       const smp = traj.sample(dt);
       const n = smp.t.length;
@@ -391,6 +433,8 @@ export function createPlanner({ vegam, vamp, limits }) {
         let j = 0;
         while (j + 2 < sPos.length && sv > sPos[j + 1]) ++j;
         out.seg.push(i0 + j);
+        // Shared geometric coordinate, independent of the solver's clock.
+        out.progress.push(i0 + j + (sv - sPos[j]) / (sPos[j + 1] - sPos[j]));
       }
       if (geom.release != null && geom.release >= i0 && geom.release <= i1 && tRelease == null)
         tRelease = tOff + traj.timeAtPathPosition(sPos[geom.release - i0]);
@@ -405,8 +449,10 @@ export function createPlanner({ vegam, vamp, limits }) {
       qdd: Float64Array.from(out.qdd),
       qddd: Float64Array.from(out.qddd),
       seg: Int32Array.from(out.seg),
+      progress: Float64Array.from(out.progress),
       duration: tOff,
       tRelease,
+      releaseRange,
       stops: cuts.length - 1,
       vegamMs,
       totalMs: performance.now() - t0,

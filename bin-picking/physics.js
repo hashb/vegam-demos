@@ -57,17 +57,20 @@ export async function createPhysics(scene) {
     items.length = 0;
   }
 
-  // Drop `count` random items into a tote, from staggered heights.
+  // Distribute the drops across the tote. Starting several large hulls on
+  // top of one another can launch them out of the cell on the first step.
   function spawn(toteKey, count) {
     const t = TOTES[toteKey];
     const [ix, iy] = TOTE.inner;
+    const pool = templates.slice();
     for (let k = 0; k < count; ++k) {
-      const tpl = templates[Math.floor(Math.random() * templates.length)];
+      if (!pool.length) pool.push(...templates);
+      const [tpl] = pool.splice(Math.floor(Math.random() * pool.length), 1);
       const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(
-        Math.random() * Math.PI * 2, Math.random() * Math.PI * 2, Math.random() * Math.PI * 2));
-      const x = t.center[0] + (Math.random() - 0.5) * (ix - 0.16);
-      const y = t.center[1] + (Math.random() - 0.5) * (iy - 0.16);
-      const z = t.top + 0.2 + k * 0.09;
+        (Math.random() - .5) * .7, (Math.random() - .5) * .7, Math.random() * Math.PI * 2));
+      const x = t.center[0] + (k % 2 ? 1 : -1) * (ix * .21 + (Math.random() - .5) * .03);
+      const y = t.center[1] + ([0, 3].includes(k % 4) ? 1 : -1) * iy * .2;
+      const z = t.top + .21 + k * .085;
       const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic()
         .setTranslation(x, y, z).setRotation(q).setLinearDamping(0.1).setAngularDamping(0.3)
         .setCcdEnabled(true));
@@ -80,7 +83,6 @@ export async function createPhysics(scene) {
     }
   }
 
-  const tmpQ = new THREE.Quaternion();
   function sync() {
     for (const it of items) {
       const p = it.body.translation(), r = it.body.rotation();

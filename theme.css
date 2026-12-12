@@ -1,0 +1,38 @@
+/* Surface, brand and series colors follow the vegam/Furo documentation. */
+:root {
+  color-scheme: light;
+  --bg: #fff;
+  --panel: #f8f9fb;
+  --surface: #fff;
+  --soft: #eef1f5;
+  --line: #dfe2e6;
+  --border: #c6ccd4;
+  --text: #191919;
+  --muted: #59616c;
+  --vegam: #1f5fbf;
+  --toppra: #aa450e;
+  --series-vegam: #257de0;
+  --series-toppra: #f47230;
+  --on-brand: #fff;
+  --tint: #eaf2ff;
+  --shadow: 0 2px 5px #152c4810;
+  font-family: -apple-system, system-ui, "Segoe UI", Helvetica, Arial, sans-serif;
+}
+:root[data-theme=dark] {
+  color-scheme: dark;
+  --bg: #131416;
+  --panel: #1a1c1e;
+  --surface: #191919;
+  --soft: #292c30;
+  --line: #323539;
+  --border: #494e55;
+  --text: #efefef;
+  --muted: #adb2ba;
+  --vegam: #7fb0ff;
+  --toppra: #ff995e;
+  --series-vegam: #338ced;
+  --series-toppra: #e76624;
+  --on-brand: #131416;
+  --tint: #1d314d;
+  --shadow: 0 2px 5px #0002;
+}

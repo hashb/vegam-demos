@@ -23,18 +23,25 @@ export async function createScene(canvas) {
   renderer.toneMappingExposure = 1.0;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xc9ced6);
-  scene.fog = new THREE.Fog(0xc9ced6, 6, 16);
+  scene.background = new THREE.Color();
+  scene.fog = new THREE.Fog(0xffffff, 2.9, 6);
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environmentIntensity = 0.9;
 
-  const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 50);
-  camera.position.set(1.85, -1.55, 1.95);
+  const camera = new THREE.PerspectiveCamera(35, 1, 0.05, 50);
   const controls = new OrbitControls(camera, canvas);
-  controls.target.set(0.3, 0.02, 0.88);
   controls.enableDamping = true;
-  controls.update();
+  controls.minDistance = .35;
+  controls.maxDistance = 4.5;
+  controls.maxPolarAngle = Math.PI / 2;
+  function setCamera(view) {
+    controls.target.set(.30, 0, .95);
+    if (view === 'overhead') camera.position.set(.30, 0, 3.15);
+    else camera.position.set(2.12, -.99, 1.9);
+    controls.update();
+  }
+  setCamera('orbit');
 
   const sun = new THREE.DirectionalLight(0xffffff, 2.0);
   sun.position.set(0.8, -0.6, 3.2);
@@ -44,14 +51,20 @@ export async function createScene(canvas) {
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.01;
   scene.add(sun);
+  const fill = new THREE.DirectionalLight(0xe4f0ff, .85);
+  fill.position.set(2, -2, 1.5);
+  scene.add(fill);
   scene.add(new THREE.HemisphereLight(0xf2f5ff, 0x6a6a66, 1.0));
 
   // Floor.
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 12),
-    new THREE.MeshStandardMaterial({ color: 0x8d9198, roughness: 0.9 }));
+    new THREE.MeshStandardMaterial({ roughness: 0.94 }));
   floor.receiveShadow = true;
   scene.add(floor);
-  const grid = new THREE.GridHelper(12, 24, 0x7d8189, 0x80848c);
+  const grid = new THREE.GridHelper(12, 48, 0xffffff, 0xffffff);
+  grid.material.transparent = true;
+  grid.material.toneMapped = false;
+  grid.material.opacity = .33;
   grid.rotation.x = Math.PI / 2;
   grid.position.z = 0.001;
   scene.add(grid);
@@ -60,16 +73,16 @@ export async function createScene(canvas) {
   const robot = await buildRobot(scene);
 
   // Planned TCP path (updated per cycle).
-  const pathLine = new THREE.Line(new THREE.BufferGeometry(),
-    new THREE.LineBasicMaterial({ color: 0x1f6fff, transparent: true, opacity: 0.9 }));
+  const pathLine = new THREE.Mesh(new THREE.BufferGeometry(),
+    new THREE.MeshBasicMaterial({ toneMapped: false }));
   pathLine.frustumCulled = false;
   scene.add(pathLine);
-  const pathCarry = new THREE.Line(new THREE.BufferGeometry(),
-    new THREE.LineBasicMaterial({ color: 0xff6a00 }));
+  const pathCarry = new THREE.Mesh(new THREE.BufferGeometry(),
+    new THREE.MeshBasicMaterial({ toneMapped: false }));
   pathCarry.frustumCulled = false;
   scene.add(pathCarry);
   const keyPoints = new THREE.Points(new THREE.BufferGeometry(),
-    new THREE.PointsMaterial({ color: 0x14181f, size: 6, sizeAttenuation: false }));
+    new THREE.PointsMaterial({ size: 4, sizeAttenuation: false, toneMapped: false }));
   keyPoints.frustumCulled = false;
   scene.add(keyPoints);
 
@@ -80,22 +93,42 @@ export async function createScene(canvas) {
   ring.visible = false;
   scene.add(ring);
 
+  function applyTheme() {
+    const style = getComputedStyle(document.body);
+    const color = name => style.getPropertyValue('--' + name).trim();
+    scene.background.set(color('scene'));
+    scene.fog.color.copy(scene.background);
+    floor.material.color.set(color('floor'));
+    grid.material.color.set(color('floor-grid'));
+    pathLine.material.color.set(color('return'));
+    pathCarry.material.color.set(color('series'));
+    keyPoints.material.color.set(color('text'));
+    ring.material.color.set(color('vegam'));
+  }
+  window.addEventListener('themechange', applyTheme);
+  applyTheme();
+
   function resize() {
     const { clientWidth: w, clientHeight: h } = canvas.parentElement;
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
+    // Keep both bins in frame on narrow screens.
+    camera.fov = THREE.MathUtils.clamp(40 / camera.aspect, 35, 60);
     camera.updateProjectionMatrix();
   }
   new ResizeObserver(resize).observe(canvas.parentElement);
   resize();
 
   return {
-    THREE, scene, camera, renderer, controls, robot, carton,
+    THREE, scene, camera, renderer, controls, robot, carton, setCamera,
+    applyTheme,
     setPath(points, carryPoints, keys) {
+      const tube = pts => pts.length < 2 ? new THREE.BufferGeometry() :
+        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 180, .0032, 6);
       pathLine.geometry.dispose();
-      pathLine.geometry = new THREE.BufferGeometry().setFromPoints(points);
+      pathLine.geometry = tube(points.slice(Math.max(0, carryPoints.length - 1)));
       pathCarry.geometry.dispose();
-      pathCarry.geometry = new THREE.BufferGeometry().setFromPoints(carryPoints);
+      pathCarry.geometry = tube(carryPoints);
       keyPoints.geometry.dispose();
       keyPoints.geometry = new THREE.BufferGeometry().setFromPoints(keys);
     },
@@ -211,21 +244,6 @@ function buildCell(scene) {
       lens.position.set(b.c[0], b.c[1], b.c[2] - b.h[2] - 0.008);
       scene.add(lens);
     }
-  }
-  // Yellow guard rail behind the cell (decor).
-  const yellow = new THREE.MeshStandardMaterial({ color: 0xf2c200, roughness: 0.5 });
-  for (const y of [-1.1, -0.4, 0.4, 1.1]) {
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.05, 16), yellow);
-    post.rotation.x = Math.PI / 2;
-    post.position.set(-1.05, y, 0.525);
-    post.castShadow = true;
-    scene.add(post);
-  }
-  for (const z of [0.55, 1.05]) {
-    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 2.2, 16), yellow);
-    bar.position.set(-1.05, 0, z);
-    bar.castShadow = true;
-    scene.add(bar);
   }
   return cartonGroup;
 }

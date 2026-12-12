@@ -4,6 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Bin picking · vegam demos</title>
+  <script src="../theme.js"></script>
+  <link rel="stylesheet" href="../theme.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 28'%3E%3Cpath fill='%231f5fbf' d='M0 3h8l6 13L23 3h9L14 27Z'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/uplot@1.6.32/dist/uPlot.min.css">
   <link rel="stylesheet" href="style.css">
   <script type="importmap">
@@ -17,88 +20,164 @@
     }
   </script>
 </head>
-<body>
+<body data-mode="vegam">
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-expand" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-5m0-3v-.3"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3.5 5v5h5M4 10a8 8 0 1 1 1.5 7"/></symbol>
+    <symbol id="i-peak" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6M7 10h6m-3-3v6"/></symbol>
+    <symbol id="i-path" viewBox="0 0 24 24"><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="6" r="2.5"/><path d="M7.5 18H16a3 3 0 0 0 0-6H8a3 3 0 0 1 0-6h8.5"/></symbol>
+    <symbol id="i-cube" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7l9-5Zm0 20V12l9-5M3 7l9 5"/></symbol>
+    <symbol id="i-top" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-spheres" viewBox="0 0 24 24"><circle cx="8" cy="15" r="5"/><circle cx="15" cy="8" r="5"/><circle cx="17" cy="17" r="3"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="m7 4 13 8-13 8Z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14M16 5v14"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M2 16h3c5 0 4-11 9-11s3 11 8 11"/></symbol>
+    <symbol id="i-steps" viewBox="0 0 24 24"><path d="M2 17h5V7h9v10h6"/></symbol>
+  </svg>
   <header>
-    <a class="home" href="../">vegam demos</a>
-    <h1>Random bin picking</h1>
-    <span class="sub">Multi-segment, time-optimal motion with joint and Cartesian limits, planned in your browser with <b>vegam</b> + <b>VAMP</b> (WebAssembly).</span>
+    <a class="brand" href="../" aria-label="vegam demos">vegam</a>
+    <h1>Bin picking</h1>
+    <button class="quiet" id="explain"><svg><use href="#i-info"/></svg>How it works</button>
+    <a class="quiet" href="https://hashb.github.io/vegam-topp3-dev/" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24"><path d="M12 6c-3-2-6-2-10-1v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1v14"/></svg>Docs
+    </a>
+    <a class="quiet" href="https://github.com/hashb/vegam-demos" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24"><path d="m7.5 6-6 6 6 6m9-12 6 6-6 6M14 4l-4 16"/></svg>Source
+    </a>
+    <button class="quiet" id="theme" aria-label="Change theme">
+      <svg viewBox="0 0 24 24" class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+      <svg viewBox="0 0 24 24" class="moon"><path d="M20.5 14a9 9 0 0 1-10.6-10.6A9 9 0 1 0 20.5 14Z"/></svg>
+    </button>
   </header>
-
   <main>
-    <section id="viewport">
-      <canvas id="scene"></canvas>
-      <div id="status" class="overlay">Loading…</div>
-      <div id="transport" class="overlay">
-        <button id="pause" title="Pause (space)">Pause</button>
-        <label>Playback
-          <select id="playback">
-            <option value="1">1×</option>
-            <option value="0.5">0.5×</option>
-            <option value="0.25">0.25×</option>
-            <option value="0.1">0.1×</option>
-          </select>
-        </label>
-        <button id="refill" title="Drop a new batch of items">New items</button>
-        <label class="check"><input type="checkbox" id="show-path" checked> Path</label>
-        <label class="check"><input type="checkbox" id="show-spheres"> Collision spheres</label>
+    <section id="viewport" aria-label="UR5 work cell">
+      <canvas id="scene" aria-label="3D bin picking. Drag to orbit, scroll to zoom."></canvas>
+      <div class="scene-info">
+        <div class="eyebrow"><i class="dot"></i><span id="state">Starting</span><span id="cycle-num"></span></div>
+        <div id="status">Loading work cell…</div>
+        <div id="tilt" hidden></div>
+      </div>
+      <div class="views">
+        <button id="orbit" title="Reset 3D view" aria-label="Reset 3D view"><svg><use href="#i-cube"/></svg></button>
+        <button id="overhead" title="Overhead view" aria-label="Overhead view"><svg><use href="#i-top"/></svg></button>
+        <span></span>
+        <label title="Show tool path"><input type="checkbox" id="show-path" checked aria-label="Show tool path"><svg><use href="#i-path"/></svg></label>
+        <label title="Show collision spheres"><input type="checkbox" id="show-spheres" aria-label="Show collision spheres"><svg><use href="#i-spheres"/></svg></label>
       </div>
     </section>
+    <div id="transport">
+      <button id="pause" title="Pause (space)" aria-label="Pause"><svg><use href="#i-pause"/></svg></button>
+      <select id="playback" aria-label="Playback speed" title="Playback speed">
+        <option value="1">1×</option><option value="0.5">0.5×</option>
+        <option value="0.25">0.25×</option><option value="0.1">0.1×</option>
+      </select>
+      <div class="track"><div id="elapsed"></div><i id="release-mark" title="Release" hidden></i></div>
+      <span class="clock"><b id="time">0.00</b> / <span id="duration">0.00</span> s</span>
+      <button id="refill" class="quiet" title="Drop a new batch of items" aria-label="New items"><svg><use href="#i-reset"/></svg><span>New items</span></button>
+    </div>
 
     <aside id="panel">
-      <div class="stats" id="stats">
-        <div><span class="k">Cycle</span><span class="v" id="st-cycle">–</span></div>
-        <div><span class="k">Picks/h</span><span class="v" id="st-pph">–</span></div>
-        <div><span class="k">Stops</span><span class="v" id="st-stops">–</span></div>
-        <div><span class="k">Plan</span><span class="v" id="st-plan">–</span></div>
-      </div>
-      <p class="note" id="pending"></p>
+      <section class="compare">
+        <h2>Motion planner</h2>
+        <div id="modes" role="group" aria-label="Active motion planner">
+          <button data-mode="vegam" aria-pressed="true"><svg><use href="#i-chart"/></svg>vegam<small>Jerk-limited</small></button>
+          <button data-mode="toppra" aria-pressed="false"><svg><use href="#i-steps"/></svg>TOPPRA<small>Acceleration-limited</small></button>
+        </div>
+        <div class="peak-heading"><b id="peak-label">Peak carry jerk</b><span title="Change in acceleration over a 4 ms window">m/s³ · 4 ms</span>
+          <button id="inspect-peak" class="quiet" disabled><svg><use href="#i-peak"/></svg>Inspect</button>
+        </div>
+        <div class="bar-row vegam">vegam<div><i id="bar-vegam"></i></div><b id="peak-vegam">–</b></div>
+        <div class="bar-row toppra">TOPPRA<div><i id="bar-toppra"></i></div><b id="peak-toppra">–</b></div>
+        <p id="insight">Both planners follow the same path. Jerk is measured over 4 ms.</p>
+        <table aria-label="Planner comparison for the current motion">
+          <thead><tr><th>Same path</th><th class="vegam">vegam</th><th class="toppra">TOPPRA</th></tr></thead>
+          <tbody>
+            <tr><th>Motion time</th><td id="time-vegam">–</td><td id="time-toppra">–</td></tr>
+            <tr title="Projected from motion time plus a 150 ms grip"><th>Est. picks/h</th><td id="rate-vegam">–</td><td id="rate-toppra">–</td></tr>
+            <tr title="Solver compute time, excluding path planning and rendering"><th>Solve time</th><td id="solve-vegam">–</td><td id="solve-toppra">–</td></tr>
+          </tbody>
+        </table>
+      </section>
 
-      <h2>Motion</h2>
-      <label class="select">Transfers
-        <select id="transfer">
-          <option value="via">Straight or via point (VAMP-checked)</option>
-          <option value="rrtc">VAMP RRT-Connect</option>
-        </select>
-      </label>
-      <label class="check"><input type="checkbox" id="blend" checked> Blend corners (one move per cycle)</label>
-      <label class="slider">Blend tolerance <input type="range" id="tolerance" min="0.02" max="0.4" step="0.01" value="0.15"><output></output> rad</label>
-      <label class="check"><input type="checkbox" id="flyBy" checked> Release on the fly</label>
-      <label class="check lim sub"><input type="checkbox" id="releaseSpeed-on" checked> at release ≤ <input type="number" id="releaseSpeed" value="0.3" step="0.05" min="0.05"> m/s</label>
-      <label class="slider">Speed override <input type="range" id="speed" min="0.2" max="1" step="0.05" value="1"><output></output></label>
-
-      <h2>Joint limits <small>whole cycle</small></h2>
-      <label class="check"><input type="checkbox" id="jointVelocity" checked> Velocity</label>
-      <label class="check"><input type="checkbox" id="jointAcceleration" checked> Acceleration</label>
-      <label class="check"><input type="checkbox" id="jointJerk" checked> Jerk</label>
-      <label class="slider">Jerk while carrying <input type="range" id="carryJerkScale" min="0.1" max="1" step="0.05" value="0.5"><output></output>×</label>
-
-      <h2>Carrying an item <small>tool centre point</small></h2>
-      <label class="check lim"><input type="checkbox" id="carryTcpSpeed-on" checked> Speed ≤ <input type="number" id="carryTcpSpeed" value="1.0" step="0.1" min="0.1"> m/s</label>
-      <label class="check lim"><input type="checkbox" id="carryTcpAcceleration-on" checked> Acceleration ≤ <input type="number" id="carryTcpAcceleration" value="4" step="0.5" min="0.5"> m/s²</label>
-      <label class="check lim"><input type="checkbox" id="carryTcpJerk-on" checked> Jerk ≤ <input type="number" id="carryTcpJerk" value="40" step="5" min="5"> m/s³</label>
-
-      <h2>Approach and depart <small>straight lines</small></h2>
-      <label class="check lim"><input type="checkbox" id="linearSpeed-on" checked> Speed ≤ <input type="number" id="linearSpeed" value="0.4" step="0.05" min="0.05"> m/s</label>
-
-      <p class="legend">
-        <span class="sw carry"></span> carrying
-        <span class="sw linear"></span> linear move
-        <span class="sw release"></span> release
-      </p>
-      <p class="about">Each cycle: VAMP plans collision-free joint paths, the linear moves come from inverse kinematics, and vegam time-parametrizes the whole cycle at once with limits that change along the path. <a href="https://github.com/hashb/vegam-demos">Source</a></p>
+      <form id="settings">
+        <h2>Motion settings<button type="reset" class="quiet"><svg><use href="#i-reset"/></svg>Reset</button></h2>
+        <p id="pending" role="status"></p>
+        <label class="switch">Top-down carry<input type="checkbox" id="topDown" checked></label>
+        <label class="switch">Blend corners<input type="checkbox" id="blend" checked></label>
+        <label class="switch">Release on the fly<input type="checkbox" id="flyBy" checked></label>
+        <label class="slider">Speed override<input type="range" id="speed" min="0.2" max="1" step="0.05" value="1"><output></output></label>
+        <details open>
+          <summary>Tool limits <small>while carrying</small></summary>
+          <label class="lim"><input type="checkbox" id="carryTcpSpeed-on" checked> Speed <input type="number" id="carryTcpSpeed" aria-label="Carry speed limit" value="1.0" step="0.1" min="0.1"> m/s</label>
+          <label class="lim"><input type="checkbox" id="carryTcpAcceleration-on" checked> Acceleration <input type="number" id="carryTcpAcceleration" aria-label="Carry acceleration limit" value="4" step="0.5" min="0.5"> m/s²</label>
+          <label class="lim"><input type="checkbox" id="carryTcpJerk-on" checked> Jerk <small class="vegam">vegam</small><input type="number" id="carryTcpJerk" aria-label="Carry jerk limit" value="40" step="5" min="5"> m/s³</label>
+        </details>
+        <details>
+          <summary>Joint limits</summary>
+          <label class="check"><input type="checkbox" id="jointVelocity" checked>Velocity</label>
+          <label class="check"><input type="checkbox" id="jointAcceleration" checked>Acceleration</label>
+          <label class="check"><input type="checkbox" id="jointJerk" checked>Jerk <small class="vegam">vegam</small></label>
+          <label class="slider">Carry jerk<input type="range" id="carryJerkScale" min="0.1" max="1" step="0.05" value="0.5"><output></output></label>
+        </details>
+        <details>
+          <summary>Path &amp; transitions</summary>
+          <label class="select">Transfers
+            <select id="transfer">
+              <option value="via">Straight or via point</option>
+              <option value="rrtc">VAMP RRT-Connect</option>
+            </select>
+          </label>
+          <label class="slider">Blend tolerance<input type="range" id="tolerance" min="0.02" max="0.4" step="0.01" value="0.15"><output></output></label>
+          <label class="lim"><input type="checkbox" id="releaseSpeed-on" checked> Release <input type="number" id="releaseSpeed" aria-label="Release speed limit" value="0.3" step="0.05" min="0.05"> m/s</label>
+          <label class="lim"><input type="checkbox" id="linearSpeed-on" checked> Approach &amp; lift <input type="number" id="linearSpeed" aria-label="Linear speed limit" value="0.4" step="0.05" min="0.05"> m/s</label>
+        </details>
+        <div class="foot" id="plan-info">UR5 · VAMP · WebAssembly</div>
+      </form>
     </aside>
 
-    <section id="plots">
-      <div class="tabs">
-        <button data-tab="tool" class="active">Tool (TCP)</button>
-        <button data-tab="joint">Joints</button>
-        <span class="hint">Solid: executing. Dashed: same motion with the settings you just changed.</span>
+    <section id="plots" aria-label="Motion profiles">
+      <div class="plot-head">
+        <h2>Motion profiles</h2>
+        <div class="tabs">
+          <button data-tab="tool" aria-pressed="true">Tool (TCP)</button>
+          <button data-tab="joint" aria-pressed="false">Joints</button>
+        </div>
+        <label class="check" id="carry-filter" hidden><input id="carry-only" type="checkbox">Carry only</label>
+        <div id="legend"></div>
+        <button class="quiet" id="zoom-reset" hidden><svg><use href="#i-reset"/></svg>Reset zoom</button>
       </div>
       <div id="plot-tool" class="plotset"></div>
-      <div id="plot-joint" class="plotset hidden"></div>
+      <div id="plot-joint" class="plotset" hidden></div>
+      <div class="plot-foot">
+        <span class="sw carry"></span>Carry<span class="sw linear"></span>Linear<span class="sw release"></span>Release<span class="sw limit"></span>Limit
+        <span class="hint">Hover to pause · Drag to zoom · Click to expand</span>
+      </div>
     </section>
   </main>
 
+  <dialog id="inspector">
+    <div class="dialog-head"><h2 id="detail-title"></h2><button class="quiet close" aria-label="Close inspector"><svg><use href="#i-close"/></svg></button></div>
+    <div class="controls">
+      <span id="detail-legend"></span>
+      <button id="peak-zoom">Peak jerk</button>
+      <button id="zoom-out" aria-label="Zoom out">−</button>
+      <button id="zoom-in" aria-label="Zoom in">+</button>
+      <button id="zoom-fit">Fit</button>
+    </div>
+    <div id="detail-plot"></div>
+    <div id="readout"></div>
+    <div class="dialog-foot">Motion paused · Drag across the plot to zoom · Double-click to fit · Esc to close</div>
+  </dialog>
+  <dialog id="method">
+    <div class="dialog-head"><h2>One path, two planners</h2><button class="quiet close" aria-label="Close explanation"><svg><use href="#i-close"/></svg></button></div>
+    <p>The UR5 lifts an item, clears the divider, drops it and moves to the next grasp. Switch planners at any point to change how quickly it follows that same path.</p>
+    <p><b class="toppra">TOPPRA</b> limits velocity and acceleration. Its acceleration can jump between intervals. <b class="vegam">vegam</b> uses TOPPRA3 to limit jerk, the rate of change of acceleration. Gentler changes can cost extra motion time.</p>
+    <p>Both solvers run in vegam’s WebAssembly module with the same enabled speed and acceleration limits. Jerk controls affect vegam only. Top-down carry keeps the suction cup pointing down from grasp through release, with free rotation about its axis.</p>
+    <p>Plots estimate jerk from the change in acceleration over 4 ms. This captures jumps but depends on sampling. The bars compare the largest tool jerk before each release, or the whole motion for an empty approach. Choose “Carry only” to stop both traces at their respective releases. Each curve starts at zero seconds. Shading and limits follow the active planner.</p>
+    <p>Projected throughput includes a 150 ms grip and excludes loading and planning delays. Solve time covers time parametrization alone. These are simulated results for the current path.</p>
+  </dialog>
   <script type="module" src="main.js"></script>
 </body>
 </html>

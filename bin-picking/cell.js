@@ -57,4 +57,4 @@ export const DEFAULT_LIMITS = {
 };
 
 // Ready pose above the source tote.
-export const HOME = [0.55, -1.35, 1.75, -1.97, -1.57, 0];
+export const HOME = [-1.041428, -1.473815, 1.548486, -1.645467, -Math.PI / 2, 0];
