@@ -1,5 +1,7 @@
 # vegam demos
 
+**[Open the demos](https://hashb.github.io/vegam-demos/)** · [Random bin picking](https://hashb.github.io/vegam-demos/bin-picking/)
+
 Interactive browser demos of [vegam](https://github.com/hashb/vegam-topp3-dev),
 a fast, jerk-limited time-optimal path parametrization library, compiled to
 WebAssembly. Live at **https://hashb.github.io/vegam-demos/** (GitHub Pages,
