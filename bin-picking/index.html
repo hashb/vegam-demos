@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bin picking · vegam demos</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/uplot@1.6.32/dist/uPlot.min.css">
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
+        "uplot": "https://cdn.jsdelivr.net/npm/uplot@1.6.32/dist/uPlot.esm.js",
+        "rapier": "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/dist/rapier.mjs"
+      }
+    }
+  </script>
+</head>
+<body>
+  <header>
+    <a class="home" href="../">vegam demos</a>
+    <h1>Random bin picking</h1>
+    <span class="sub">Multi-segment, time-optimal motion with joint and Cartesian limits, planned in your browser with <b>vegam</b> + <b>VAMP</b> (WebAssembly).</span>
+  </header>
+
+  <main>
+    <section id="viewport">
+      <canvas id="scene"></canvas>
+      <div id="status" class="overlay">Loading…</div>
+      <div id="transport" class="overlay">
+        <button id="pause" title="Pause (space)">Pause</button>
+        <label>Playback
+          <select id="playback">
+            <option value="1">1×</option>
+            <option value="0.5">0.5×</option>
+            <option value="0.25">0.25×</option>
+            <option value="0.1">0.1×</option>
+          </select>
+        </label>
+        <button id="refill" title="Drop a new batch of items">New items</button>
+        <label class="check"><input type="checkbox" id="show-path" checked> Path</label>
+        <label class="check"><input type="checkbox" id="show-spheres"> Collision spheres</label>
+      </div>
+    </section>
+
+    <aside id="panel">
+      <div class="stats" id="stats">
+        <div><span class="k">Cycle</span><span class="v" id="st-cycle">–</span></div>
+        <div><span class="k">Picks/h</span><span class="v" id="st-pph">–</span></div>
+        <div><span class="k">Stops</span><span class="v" id="st-stops">–</span></div>
+        <div><span class="k">Plan</span><span class="v" id="st-plan">–</span></div>
+      </div>
+      <p class="note" id="pending"></p>
+
+      <h2>Motion</h2>
+      <label class="select">Transfers
+        <select id="transfer">
+          <option value="via">Straight or via point (VAMP-checked)</option>
+          <option value="rrtc">VAMP RRT-Connect</option>
+        </select>
+      </label>
+      <label class="check"><input type="checkbox" id="blend" checked> Blend corners (one move per cycle)</label>
+      <label class="slider">Blend tolerance <input type="range" id="tolerance" min="0.02" max="0.4" step="0.01" value="0.15"><output></output> rad</label>
+      <label class="check"><input type="checkbox" id="flyBy" checked> Release on the fly</label>
+      <label class="check lim sub"><input type="checkbox" id="releaseSpeed-on" checked> at release ≤ <input type="number" id="releaseSpeed" value="0.3" step="0.05" min="0.05"> m/s</label>
+      <label class="slider">Speed override <input type="range" id="speed" min="0.2" max="1" step="0.05" value="1"><output></output></label>
+
+      <h2>Joint limits <small>whole cycle</small></h2>
+      <label class="check"><input type="checkbox" id="jointVelocity" checked> Velocity</label>
+      <label class="check"><input type="checkbox" id="jointAcceleration" checked> Acceleration</label>
+      <label class="check"><input type="checkbox" id="jointJerk" checked> Jerk</label>
+      <label class="slider">Jerk while carrying <input type="range" id="carryJerkScale" min="0.1" max="1" step="0.05" value="0.5"><output></output>×</label>
+
+      <h2>Carrying an item <small>tool centre point</small></h2>
+      <label class="check lim"><input type="checkbox" id="carryTcpSpeed-on" checked> Speed ≤ <input type="number" id="carryTcpSpeed" value="1.0" step="0.1" min="0.1"> m/s</label>
+      <label class="check lim"><input type="checkbox" id="carryTcpAcceleration-on" checked> Acceleration ≤ <input type="number" id="carryTcpAcceleration" value="4" step="0.5" min="0.5"> m/s²</label>
+      <label class="check lim"><input type="checkbox" id="carryTcpJerk-on" checked> Jerk ≤ <input type="number" id="carryTcpJerk" value="40" step="5" min="5"> m/s³</label>
+
+      <h2>Approach and depart <small>straight lines</small></h2>
+      <label class="check lim"><input type="checkbox" id="linearSpeed-on" checked> Speed ≤ <input type="number" id="linearSpeed" value="0.4" step="0.05" min="0.05"> m/s</label>
+
+      <p class="legend">
+        <span class="sw carry"></span> carrying
+        <span class="sw linear"></span> linear move
+        <span class="sw release"></span> release
+      </p>
+      <p class="about">Each cycle: VAMP plans collision-free joint paths, the linear moves come from inverse kinematics, and vegam time-parametrizes the whole cycle at once with limits that change along the path. <a href="https://github.com/hashb/vegam-demos">Source</a></p>
+    </aside>
+
+    <section id="plots">
+      <div class="tabs">
+        <button data-tab="tool" class="active">Tool (TCP)</button>
+        <button data-tab="joint">Joints</button>
+        <span class="hint">Solid: executing. Dashed: same motion with the settings you just changed.</span>
+      </div>
+      <div id="plot-tool" class="plotset"></div>
+      <div id="plot-joint" class="plotset hidden"></div>
+    </section>
+  </main>
+
+  <script type="module" src="main.js"></script>
+</body>
+</html>

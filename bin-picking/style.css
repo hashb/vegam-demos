@@ -1,0 +1,80 @@
+:root {
+  --bg: #0f1115;
+  --panel: #171a21;
+  --line: #2a2f3a;
+  --text: #e6e8ec;
+  --muted: #9aa3b2;
+  --accent: #f0a030;
+  --carry: rgba(240, 160, 48, 0.13);
+  --linear: rgba(80, 150, 255, 0.2);
+  --release: #e5484d;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+  font: 13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+header { display: flex; align-items: baseline; gap: 14px; padding: 8px 14px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+header h1 { font-size: 16px; margin: 0; font-weight: 600; }
+header .sub { color: var(--muted); }
+header a.home { color: var(--muted); text-decoration: none; }
+header a.home:hover { color: var(--text); }
+
+main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  grid-template-rows: minmax(300px, 1fr) auto;
+  grid-template-areas: "view panel" "plots panel";
+  height: calc(100% - 41px);
+}
+#viewport { grid-area: view; position: relative; min-height: 0; }
+#scene { width: 100%; height: 100%; display: block; }
+.overlay { position: absolute; background: rgba(15, 17, 21, 0.78); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; }
+#status { top: 10px; left: 10px; max-width: 60%; }
+#status.error { border-color: var(--release); }
+#transport { bottom: 10px; left: 10px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+button, select, input[type=number] { background: #232835; color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 3px 8px; font: inherit; }
+button:hover { background: #2c3343; cursor: pointer; }
+input[type=number] { width: 58px; padding: 1px 4px; }
+
+#panel { grid-area: panel; background: var(--panel); border-left: 1px solid var(--line); padding: 10px 14px; overflow-y: auto; }
+#panel h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin: 16px 0 6px; font-weight: 600; }
+#panel h2 small { text-transform: none; letter-spacing: 0; font-weight: 400; }
+label.check { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
+label.check.lim input[type=number]:disabled { opacity: 0.4; }
+label.check.sub { margin-left: 22px; color: var(--muted); }
+label.select { display: grid; gap: 4px; color: var(--muted); margin: 4px 0 8px; }
+label.slider { display: grid; grid-template-columns: auto 1fr auto auto; gap: 6px; align-items: center; margin: 4px 0; color: var(--muted); }
+label.slider output { color: var(--text); min-width: 32px; text-align: right; font-variant-numeric: tabular-nums; }
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.stats div { background: #1e222b; border-radius: 6px; padding: 6px 8px; }
+.stats .k { display: block; color: var(--muted); font-size: 11px; }
+.stats .v { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.note { color: var(--accent); min-height: 1.4em; margin: 6px 0 0; }
+.legend { color: var(--muted); margin-top: 18px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.sw { display: inline-block; width: 14px; height: 10px; border-radius: 2px; }
+.sw.carry { background: rgba(240, 160, 48, 0.5); }
+.sw.linear { background: rgba(80, 150, 255, 0.5); }
+.sw.release { background: var(--release); width: 3px; }
+.about { color: var(--muted); font-size: 12px; }
+.about a { color: var(--text); }
+
+#plots { grid-area: plots; border-top: 1px solid var(--line); padding: 4px 8px 8px; }
+.tabs { display: flex; gap: 6px; align-items: center; margin-bottom: 4px; }
+.tabs button.active { background: #34405a; border-color: #4a5a7d; }
+.tabs .hint { color: var(--muted); font-size: 11px; margin-left: 8px; }
+.plotset { display: grid; grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); gap: 4px; }
+#plot-joint { --cols: 4; }
+.plotset.hidden { display: none; }
+.plot { position: relative; }
+.plot .cursor { position: absolute; top: 0; width: 1px; background: rgba(255, 255, 255, 0.7); pointer-events: none; }
+.uplot { font-family: inherit; }
+.uplot .u-title { font-size: 12px; font-weight: 600; color: var(--text); }
+.uplot .u-legend { font-size: 11px; }
+.u-legend .u-marker { width: 10px; height: 3px; }
+
+@media (max-width: 900px) {
+  main { grid-template-columns: 1fr; grid-template-rows: 55vh auto auto; grid-template-areas: "view" "plots" "panel"; height: auto; }
+  .plotset { grid-template-columns: 1fr 1fr; }
+  #plot-joint { --cols: 2; }
+  #panel { border-left: none; }
+}
