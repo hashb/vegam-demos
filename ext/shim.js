@@ -62,6 +62,11 @@ const installVegamExt = () => {
   C.jointTorqueRate = function (model, limit, options, scale) {
     M.ext_jointTorqueRate(this, model, limit, opt(options), opt(scale));
   };
+  // Cup pull and shear limits of a vacuum gripper holding the payload of a
+  // model: grip = new vegam.SuctionGrip(model, { cups: [[x, y], ...], pull, shear }).
+  C.suctionGrip = function (grip, scale) {
+    M.ext_suctionGrip(this, grip, opt(scale));
+  };
 };
 if (Module.RobotModel) installVegamExt();
 else addOnPostRun(installVegamExt);

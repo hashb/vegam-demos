@@ -17,6 +17,7 @@ by every demo from:
 | File | Contents |
 |---|---|
 | [`robot_model.hpp`](robot_model.hpp) | `RobotModel`: URDF joints and link inertials, fixed links lumped into their parent, a payload on the tool frame, recursive Newton-Euler inverse dynamics, mass matrix, tool pose. Plain C++ and Eigen. |
+| [`suction_grip.hpp`](suction_grip.hpp) | `SuctionGrip`: a `vegam::LinearConstraint` on the cup forces of a vacuum gripper holding the payload (pull and shear per cup, from the payload's linear and angular acceleration). |
 | [`module.cpp`](module.cpp) | The module: includes vegam's `bindings/wasm.cpp`, then a second `EMSCRIPTEN_BINDINGS(vegam_ext)` block. |
 | [`shim.js`](shim.js) | Appended to `vegam.js` (`--post-js`): JavaScript methods with optional arguments, and the constraint methods on `Constraints.prototype`. |
 | [`robots/ur5.js`](robots/ur5.js) | UR5 chain with approximate ROS-Industrial inertials, and its rated joint torques. |
@@ -50,6 +51,13 @@ limits.jointTorque(model, UR5_TORQUE_LIMITS);
 limits.jointTorque(model, [lower, upper], { fs, fv, torqueSpeedSlope }, { s: [...], v: [...] });
 // d(tau)/dt limits (third order, selects TOPPRA3).
 limits.jointTorqueRate(model, rateLimits, { fv }, scale);
+
+// Suction cups holding the model's payload: cup positions (x, y) in the tool
+// frame (z into the payload), per-cup pull and shear limits [N].
+const grip = new vegam.SuctionGrip(model, { cups: [[0.07, 0.045], ...], pull: 45, shear: 22 });
+limits.suctionGrip(grip, scale);
+grip.ratios(q, qd, qdd);  // per sample: pull / limit of each cup, then shear / limit
+grip.wrench(q, qd, qdd);  // per sample: force and moment on the payload, tool frame
 ```
 
 The tool frame is the frame after the last joint of the chain (for
@@ -58,6 +66,20 @@ the model as it was when it was added, so a later `setPayload` does not change
 it. To switch payloads along a path (empty, then carrying), add one torque
 constraint per payload and turn each off where it does not apply with its
 `scale` (a large factor).
+
+### Suction grip
+
+`SuctionGrip` is a new constraint, a `vegam::LinearConstraint` subclass ported
+from vegam's Python example `examples/mujoco_ur5e/suction.py`. The gripper
+applies the wrench that moves the payload against gravity: force
+`m (a - g)` plus the moment of the payload's angular acceleration and
+velocity, which the Python example leaves out. This matters for large cases
+and sheets. The cups share the wrench as a rigid plate on equally stiff cups
+(the least-squares split): a moment about an in-plane axis peels the cups on
+one side, and a moment about the tool axis adds shear. The wrench is
+`a(s) s'' + b(s) s'^2 + c(s)` along a path, so the constraint is second order
+with 6 variables. There is one row per cup for pull, and four per cup for
+`|fx| + |fy| <= shear`.
 
 The extension uses vegam's `constraint::JointTorque` with the RNEA as its
 `inv_dyn` callback, so friction, derating, limit checks and the solvers are
@@ -108,5 +130,9 @@ cmake --build build/ext   # writes build/ext/wasm/vegam.{js,wasm}
   with `python tests/fixtures/make_dynamics_fixtures.py`), sanity checks on the
   UR5 model, and torque-limited plans (sampled torques stay within limits; a
   heavier payload takes longer).
+- `node tests/palletizing-smoke.mjs`: the suction grip (static load sharing,
+  payload force against the TCP's acceleration) and the palletizing planner
+  (torque and grip limits hold, fixed limits are slower, untuned limits
+  overload the cups).
 - `node tests/planner-smoke.mjs` and `node tests/dispensing-smoke.mjs`: the
   existing demos, unchanged.

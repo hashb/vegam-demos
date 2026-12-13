@@ -12,6 +12,7 @@
 #include "bindings/wasm.cpp"  // NOLINT(bugprone-suspicious-include)
 
 #include "robot_model.hpp"
+#include "suction_grip.hpp"
 
 namespace {
 
@@ -187,6 +188,69 @@ void jointTorqueRate(ConstraintsJS& limits, const RobotModelPtr& model, const em
          : std::make_shared<constraint::JointTorqueRate>(id, lower, upper, opt));
 }
 
+// ---------------------------------------------------------------------------
+// Suction grip: the robot model (copied, with its payload as the held
+// object), cups [[x, y], ...] in the tool frame, per-cup pull and shear limits.
+
+using vegam_ext::SuctionGripModel;
+using SuctionGripPtr = std::shared_ptr<const SuctionGripModel>;
+
+SuctionGripPtr makeSuctionGrip(const RobotModelPtr& model, const em::val& options) {
+  if (!model) throw std::invalid_argument("SuctionGrip: model is null");
+  if (!isSet(options)) throw std::invalid_argument("SuctionGrip: options { cups, pull, shear } are required");
+  const std::vector<double> flat = toDoubles(options["cups"].call<em::val>("flat"));
+  if (flat.size() % 2) throw std::invalid_argument("SuctionGrip: cups are [x, y] pairs");
+  std::vector<Eigen::Vector2d> cups;
+  for (std::size_t i = 0; i < flat.size(); i += 2) cups.emplace_back(flat[i], flat[i + 1]);
+  return std::make_shared<const SuctionGripModel>(*model, std::move(cups),
+                                                  options["pull"].as<double>(),
+                                                  options["shear"].as<double>());
+}
+
+SuctionGripPtr newSuctionGrip(const RobotModelPtr& model, const em::val& options) {
+  try {
+    return makeSuctionGrip(model, options);
+  } catch (const std::exception& e) {
+    throwJsError(e.what());
+  }
+}
+
+int gripCups(const SuctionGripModel& g) { return g.cups(); }
+
+// Per sample: pull ratio of each cup, then shear ratio of each cup.
+em::val gripRatios(const SuctionGripModel& g, const em::val& q, const em::val& qd, const em::val& qdd) {
+  const int n = g.model().dof();
+  const Vectors Q = toRows(q, n), QD = toRows(qd, n), QDD = toRows(qdd, n);
+  if (QD.size() != Q.size() || QDD.size() != Q.size())
+    throw std::invalid_argument("ratios: arrays of different lengths");
+  std::vector<double> out;
+  out.reserve(Q.size() * 2 * static_cast<std::size_t>(g.cups()));
+  for (std::size_t k = 0; k < Q.size(); ++k) {
+    const Vector r = g.ratios(Q[k], QD[k], QDD[k]);
+    out.insert(out.end(), r.data(), r.data() + r.size());
+  }
+  return toFloat64Array(out);
+}
+
+// Per sample: force (3) and moment (3) of the gripper on the payload, tool frame.
+em::val gripWrench(const SuctionGripModel& g, const em::val& q, const em::val& qd, const em::val& qdd) {
+  const int n = g.model().dof();
+  const Vectors Q = toRows(q, n), QD = toRows(qd, n), QDD = toRows(qdd, n);
+  if (QD.size() != Q.size() || QDD.size() != Q.size())
+    throw std::invalid_argument("wrench: arrays of different lengths");
+  std::vector<double> out;
+  for (std::size_t k = 0; k < Q.size(); ++k) {
+    const auto w = g.wrench(Q[k], QD[k], QDD[k]);
+    out.insert(out.end(), w.data(), w.data() + 6);
+  }
+  return toFloat64Array(out);
+}
+
+void suctionGrip(ConstraintsJS& limits, const SuctionGripPtr& grip, const em::val& scale) {
+  if (!grip) throw std::invalid_argument("suctionGrip: grip is null");
+  limits.items.push_back(std::make_shared<vegam_ext::SuctionGrip>(grip, piecewiseLinear(scale)));
+}
+
 }  // namespace
 
 EMSCRIPTEN_BINDINGS(vegam_ext) {
@@ -206,4 +270,12 @@ EMSCRIPTEN_BINDINGS(vegam_ext) {
 
   em::function("ext_jointTorque", &G<&jointTorque>::call);
   em::function("ext_jointTorqueRate", &G<&jointTorqueRate>::call);
+
+  em::class_<SuctionGripModel>("SuctionGrip")
+      .smart_ptr<SuctionGripPtr>("SuctionGripPtr")
+      .constructor(&newSuctionGrip)
+      .function("cups", &G<&gripCups>::call)
+      .function("ratios", &G<&gripRatios>::call)
+      .function("wrench", &G<&gripWrench>::call);
+  em::function("ext_suctionGrip", &G<&suctionGrip>::call);
 }
