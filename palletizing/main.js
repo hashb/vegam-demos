@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { createScene } from './scene.js';
 import { createPlots } from './plots.js';
 import { DEFAULT_SETTINGS, DWELL, MODES } from './planner-core.js';
-import { placements, CASE, PICK_TOP, CONVEYOR, GRIPPER, MASS_RANGE } from './cell.js';
+import { placements, CASE, PICK_TOP, CONVEYOR, GRIPPER, MASS_RANGE, RATED_PAYLOAD, randomMass } from './cell.js';
 import { DOF } from '../bin-picking/kinematics.js';
 import { cellBoxes, caseBox, supportHeight, blockedSideways } from './collision.js';
 
@@ -24,6 +24,7 @@ function readSettings() {
   return {
     ...DEFAULT_SETTINGS,
     mass: Number($('mass').value),
+    mixed: $('mixed').checked,   // each case a random whole-kg mass
     pattern: $('pattern').value,
     layers: Number($('layers-n').value),
     pull: Math.max(10, Number($('pull').value)),
@@ -34,12 +35,14 @@ function readSettings() {
 }
 // Settings that change the fixed limits (all but the case mass).
 const tuneKey = (s) => JSON.stringify([s.pattern, s.layers, s.pull, s.shear, s.friction, s.derating]);
-const planKey = (s) => JSON.stringify([tuneKey(s), s.mass]);
+const planKey = (s) => JSON.stringify([tuneKey(s), s.mixed || s.mass]);
 
 function bindPanel(onChange) {
   let timer = null;
   const changed = () => {
-    $('mass').nextElementSibling.textContent = Number($('mass').value).toFixed(1) + ' kg';
+    $('mass').nextElementSibling.textContent = $('mixed').checked ? `${MASS_RANGE[0]}–${MASS_RANGE[1]} kg`
+      : Number($('mass').value).toFixed(1) + ' kg';
+    $('mass').disabled = $('mixed').checked;
     $('layers-n').nextElementSibling.textContent = $('layers-n').value;
     clearTimeout(timer);
     timer = setTimeout(onChange, 200);
@@ -156,6 +159,10 @@ async function main() {
     $('viewport').classList.toggle('stopped', on);
   }
   let pallet = placements(settings.pattern, settings.layers);
+  // Mass of the case for each placement: random whole kilograms when the
+  // weights are mixed (a case that falls is replaced by a new one).
+  const newMasses = () => pallet.map(() => (settings.mixed ? randomMass() : settings.mass));
+  let masses = newMasses();
   let index = 0;              // placement of the case being moved
   let current = null;         // { index, profile, tl, settings }
   let queued = null;          // promise of the next cycle's profiles
@@ -218,13 +225,16 @@ async function main() {
 
   bindPanel(() => {
     const s = readSettings();
-    const reset = s.pattern !== settings.pattern || s.layers !== settings.layers;
+    const reset = s.pattern !== settings.pattern || s.layers !== settings.layers || s.mixed !== settings.mixed;
     const retune = tuneKey(s) !== tuneKey(settings);
     settings = s;
+    if (!reset && !s.mixed) masses = newMasses();
     if (retune) stats.k = null;
-    requestStats();
-    if (reset) restart();
-    else queued = null;  // replan the next case with the new settings
+    if (reset) restart(true);
+    else {
+      requestStats();
+      queued = null;  // replan the next case with the new settings
+    }
     $('note').textContent = reset ? '' : 'New settings from the next case';
   });
 
@@ -253,7 +263,7 @@ async function main() {
     $('stats-state').textContent = stats.k ? 'Planning every case…' : 'Tuning fixed limits…';
     showStats();
     const k = stats.k ?? undefined;
-    const req = statsWorker.call({ type: 'stats', settings, k });
+    const req = statsWorker.call({ type: 'stats', settings, k, masses: settings.mixed ? masses : undefined });
     statsRequest = req;
     req.then(() => { if (statsRequest === req) $('stats-state').textContent = `${pallet.length} cases`; }, () => {});
   }
@@ -285,25 +295,28 @@ async function main() {
     for (let m = MASS_RANGE[0]; m <= MASS_RANGE[1]; ++m) ms.push(m);
     plots.setMass({
       m: ms, torque: ms.map((m) => (stats.masses[m] ? 60 / stats.masses[m] : null)),
-      fixed: done.length ? 60 / mean('fixed') : null, current: settings.mass,
+      fixed: done.length ? 60 / mean('fixed') : null, current: current?.mass ?? masses[index],
     });
   }
 
   // --- Planning the next case. ---
   function request(i) {
-    const s = settings;
+    const s = { ...settings, mass: masses[i] };
     return player.call({ type: 'cycle', index: i, settings: s, k: stats.k ?? undefined })
-      .then((m) => ({ index: i, profile: m.profiles, key: planKey(s), k: stats.k }));
+      .then((m) => ({ index: i, mass: s.mass, profile: m.profiles, key: planKey(settings), k: stats.k }));
   }
 
-  function restart() {
+  // A new pallet. Its statistics change with its case masses when they are mixed.
+  function restart(withStats = settings.mixed) {
     protectiveStop(false);
     clearPallet();
     pallet = placements(settings.pattern, settings.layers);
+    masses = newMasses();
     index = 0;
     current = null;
     queued = null;
     t = 0;
+    if (withStats) requestStats();
   }
 
   const toolPath = (move) => {
@@ -321,7 +334,8 @@ async function main() {
       if (!queued) queued = request(index);
       const want = index;
       const plan = await queued;
-      if (plan.index !== want || plan.key !== planKey(settings) || (!plan.profile.fixed && stats.k)) {
+      if (plan.index !== want || plan.mass !== masses[want] || plan.key !== planKey(settings) ||
+        (!plan.profile.fixed && stats.k)) {
         queued = null;
         return;
       }
@@ -329,12 +343,14 @@ async function main() {
       if (mode === 'fixed' && !plan.profile.fixed) { status('Tuning the fixed limits…'); queued = null; return; }
       const profile = plan.profile[mode];
       profile.tDrop = mode === 'max' ? dropTime(profile) : null;
-      current = { index: want, plan, plans: plan.profile, profile, tl: timeline(profile), mode };
+      current = { index: want, mass: plan.mass, plan, plans: plan.profile, profile, tl: timeline(profile), mode };
       t = 0;
       $('note').textContent = '';
       held = incoming ?? takeCase();
       incoming = null;
       held.visible = true;
+      view.setCaseMass(held, current.mass);
+      showStats();  // the current mass on the mass chart
       plots.setCycle(plotData(profile));
       compare(plan.profile);
       view.setPath(toolPath(profile.carry), toolPath(profile.ret));
@@ -372,9 +388,9 @@ async function main() {
     const tq = plans.torque, fx = plans.fixed, mx = plans.max;
     let html;
     if (show === 'torque') {
-      html = fx ? `This ${settings.mass} kg case takes <b>${tq.cycleTime.toFixed(2)} s</b>, ` +
+      html = fx ? `This ${current.mass} kg case takes <b>${tq.cycleTime.toFixed(2)} s</b>, ` +
         `${(fx.cycleTime - tq.cycleTime).toFixed(2)} s less than with fixed limits, within the motor torques and the cup forces.`
-        : `This ${settings.mass} kg case takes <b>${tq.cycleTime.toFixed(2)} s</b> within the motor torques and the cup forces.`;
+        : `This ${current.mass} kg case takes <b>${tq.cycleTime.toFixed(2)} s</b> within the motor torques and the cup forces.`;
     } else if (show === 'fixed') {
       html = `Fixed limits are tuned for a ${MASS_RANGE[1]} kg case at the worst placement, so every case takes ` +
         (fx ? `about as long: <b>${fx.cycleTime.toFixed(2)} s</b> here.` : 'as long.');
@@ -452,7 +468,11 @@ async function main() {
     // The next case comes in on the belt during the return.
     const u = Math.max(0, Math.min(1, (t - tl.t3) / Math.max(0.5, tl.end - tl.t3)));
     if (t >= tl.t3) {
-      if (!incoming) { incoming = takeCase(); incoming.visible = true; }
+      if (!incoming) {
+        incoming = takeCase();
+        incoming.visible = true;
+        view.setCaseMass(incoming, masses[(current.index + 1) % pallet.length]);
+      }
       setCaseOnBelt(incoming, BELT_START + u * (PICK_TOP[0] - BELT_START));
       view.belt.offset.x = -u * (PICK_TOP[0] - BELT_START) / 0.25;
     }
@@ -474,7 +494,7 @@ async function main() {
     $('state').textContent = MODE_NAMES[current.mode];
     $('case-num').textContent = `Case ${p.index + 1} of ${pallet.length} · layer ${p.layer + 1}`;
     const dropNote = dropCount ? ` · ${dropCount} dropped` : '';
-    status(`${label} · ${settings.mass} kg${dropNote}`);
+    status(`${label} · ${current.mass} kg${current.mass > RATED_PAYLOAD ? ' (over rated payload)' : ''}${dropNote}`);
   }
 
   // The case falls off the cups: ballistic, with the tool's velocity, until
@@ -592,8 +612,12 @@ async function main() {
     const s = settings;
     player.call({ type: 'recover', q: q.slice(), index: current.index, settings: s })
       .then((m) => { r.plan = m.recovery; }, (err) => { r.error = err; });
-    // The same placement comes next: its plans are the ones just played.
-    queued = Promise.resolve(current.plan);
+    // The same placement comes next, with a new case: a new random mass
+    // when the weights are mixed (then it is planned again).
+    if (settings.mixed) {
+      masses[current.index] = current.mass = randomMass();
+      queued = request(current.index);
+    } else queued = Promise.resolve(current.plan);
   }
   const HOME_DWELL = 0.4;  // s, at the home pose
   function recoveryStep(dt) {
@@ -621,7 +645,11 @@ async function main() {
     }
     // The next case comes in on the belt meanwhile.
     const u = Math.min(1, r.t / Math.max(0.5, end));
-    if (!incoming) { incoming = takeCase(); incoming.visible = true; }
+    if (!incoming) {
+      incoming = takeCase();
+      incoming.visible = true;
+      view.setCaseMass(incoming, masses[current.index]);
+    }
     setCaseOnBelt(incoming, BELT_START + u * (PICK_TOP[0] - BELT_START));
     view.belt.offset.x = -u * (PICK_TOP[0] - BELT_START) / 0.25;
   }
@@ -636,8 +664,7 @@ async function main() {
     }
   }
 
-  restart();
-  requestStats();
+  restart(true);
   view.robot.setConfiguration([-0.83, -1.0, 1.9, -2.47, -Math.PI / 2, 0]);
   requestAnimationFrame(frame);
 }

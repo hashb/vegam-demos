@@ -53,8 +53,10 @@ self.onmessage = async ({ data }) => {
       for (const pl of all) {
         await pause();
         if (gen !== generation) return;
-        const torque = planner.cycleTime(pl, s, 'torque');
-        const fixed = planner.cycleTime(pl, s, 'fixed', k);
+        // Each case at its own mass when the weights are mixed.
+        const mass = data.masses?.[pl.index];
+        const torque = planner.cycleTime(pl, s, 'torque', 1, mass);
+        const fixed = planner.cycleTime(pl, s, 'fixed', k, mass);
         send({ type: 'placement', id, index: pl.index, layer: pl.layer, torque, fixed });
       }
       // Cases per minute against mass: the mean over the first and last case

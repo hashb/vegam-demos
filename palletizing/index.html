@@ -106,7 +106,8 @@
 
       <form id="settings">
         <h2>Cell<button type="reset" class="quiet"><svg><use href="#i-reset"/></svg>Reset</button></h2>
-        <label class="slider">Case mass<input type="range" id="mass" min="1" max="9" step="0.5" value="6"><output></output></label>
+        <label class="switch">Mixed case weights<input type="checkbox" id="mixed" checked></label>
+        <label class="slider">Case mass<input type="range" id="mass" min="1" max="7" step="0.5" value="5"><output></output></label>
         <label class="select">Pattern
           <select id="pattern"><option value="column">Column</option><option value="interlock">Interlock</option></select>
         </label>
@@ -145,7 +146,7 @@
   <dialog id="method">
     <div class="dialog-head"><h2>Fast cases, heavy cases</h2><button class="quiet close" aria-label="Close explanation"><svg><use href="#i-close"/></svg></button></div>
     <p>A UR5 with a four-cup vacuum gripper stacks cases from a conveyor onto a pallet. Each case is two moves: carry it (lift, transfer, lower) and come back empty.</p>
-    <p><b class="m-fixed">Fixed</b> limits are the usual way. Joint accelerations and jerks are scaled down once, until the heaviest case (9 kg) at the hardest placement stays within the motor torques and the cup forces. Every lighter case and closer placement then runs at that speed too.</p>
+    <p><b class="m-fixed">Fixed</b> limits are the usual way. Joint accelerations and jerks are scaled down once, until the heaviest case (7 kg) at the hardest placement stays within the motor torques and the cup forces. Every lighter case and closer placement then runs at that speed too.</p>
     <p><b class="m-torque">Torque + grip</b> gives vegam the dynamics instead. The joint torques come from the robot's inertia and the case’s mass (recursive Newton-Euler). The cup forces come from the force and moment needed to move the case. Each move runs as fast as the motors and the cups allow, for that case and that placement.</p>
     <p><b class="m-max">Untuned</b> uses the robot’s fastest joint limits and ignores the payload. Heavy cases ask for more torque than the motors have, and a case falls when a cup is pulled or sheared past its limit.</p>
     <p>The torque model and the cup constraint are C++ extensions built into vegam’s WebAssembly module, without changing vegam. The inertias are approximate ROS-Industrial UR5 values, and friction and motor derating are illustrative.</p>

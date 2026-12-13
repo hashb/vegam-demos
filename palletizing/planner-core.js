@@ -41,7 +41,7 @@ const Z_MAX = 1.4;       // m, highest transfer tried
 const CHECK_STEP = 0.004;  // path length (rad) between collision checks
 
 export const DEFAULT_SETTINGS = {
-  mass: 6,              // kg, case
+  mass: 5,              // kg, case
   pattern: 'column',
   layers: 3,
   pull: GRIPPER.pull,   // N per cup

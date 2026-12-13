@@ -140,9 +140,11 @@ ES modules with no build step.
 ![Palletizing demo](docs/palletizing.png)
 
 [`palletizing/`](palletizing/): a UR5 with a four-cup vacuum gripper stacks
-cases from a conveyor onto a pallet, layer by layer. Change the case mass
-(1 to 9 kg), the pattern (column or interlocked layers) and the stack height
-(1 to 4 layers). The cell is scaled to the UR5's 0.85 m reach. It stands in
+cases from a conveyor onto a pallet, layer by layer. By default every case
+has its own random mass, a whole number of kilograms up to 7 kg (150% of the
+UR5's rated 5 kg payload), printed on the case (in red over 5 kg). Turn off
+mixed weights to give every case the same mass. Change the pattern (column
+or interlocked layers) and the stack height (1 to 4 layers). The cell is scaled to the UR5's 0.85 m reach. It stands in
 for a UR20 palletizing full-size cases.
 
 Fixed joint velocity and acceleration limits have to be tuned for the
@@ -157,7 +159,7 @@ paths:
   gets the speed it can take. Friction and motor torque-speed derating are
   optional.
 - **Fixed** scales the robot's joint acceleration and jerk limits down once.
-  The scale is the largest at which a 9 kg case stays within the torque and
+  The scale is the largest at which a 7 kg case stays within the torque and
   cup limits at the near and far corners of the bottom and top layers. The
   demo tunes it by bisection whenever the cell changes.
 - **Untuned** uses the robot's fastest joint limits without the payload.
