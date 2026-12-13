@@ -114,7 +114,7 @@ worker.onmessage = ({ data }) => {
   updateComparison();
   const area = m => Math.round(m.inBand) + '%';
   $('status').textContent = 'At a constant spray speed, ' + area(plan.controlled) +
-    ' of the panel falls within 54–66 µm, compared with ' + area(plan.joint) + ' under joint limits alone.';
+    ' of the door spray area falls within 54–66 µm, compared with ' + area(plan.joint) + ' under joint limits alone.';
   // Open on a partially coated panel with the valve on. Replans start at zero.
   const [on, off] = plan[profile].passes[2];
   time = first ? on + (off - on) * 0.35 : 0;

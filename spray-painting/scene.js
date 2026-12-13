@@ -4,7 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { TCP_OFFSET, UR5_CHAIN, linkPoses } from '../bin-picking/kinematics.js';
-import { PANEL, STANDOFF } from './cell.js';
+import { DOOR, SEDAN, STANDOFF } from './cell.js';
 import { COLS, ROWS, createFilm, paintPixels } from './coating.js';
 
 export async function createScene(canvas) {
@@ -15,7 +15,7 @@ export async function createScene(canvas) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color();
-  scene.fog = new THREE.Fog(0xffffff, 3.5, 7);
+  scene.fog = new THREE.Fog(0xffffff, 5.5, 11);
   const room = new RoomEnvironment();
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(room, 0.04).texture;
@@ -28,11 +28,11 @@ export async function createScene(canvas) {
   orbit.enableDamping = true;
   orbit.maxPolarAngle = Math.PI / 2;
   orbit.minDistance = 0.52;
-  orbit.maxDistance = 5;
+  orbit.maxDistance = 8;
   function setView(close = false) {
-    orbit.target.set(close ? 0.84 : 0.45, 0, close ? PANEL.z : 1.0);
-    if (close) camera.position.set(0.22, -0.78, 1.29);
-    else camera.position.set(-0.75, -1.57, 1.55);
+    orbit.target.set(close ? 0.84 : 1.05, close ? 0 : 0.24, close ? DOOR.z : 0.93);
+    if (close) camera.position.set(-0.16, -0.94, 1.52);
+    else camera.position.set(-3.08, -4.02, 2.62);
     orbit.update();
   }
   setView();
@@ -41,8 +41,8 @@ export async function createScene(canvas) {
   sun.position.set(-0.4, -0.9, 3.3);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.normalBias = 0.007;
-  Object.assign(sun.shadow.camera, { left: -1.5, right: 1.5, top: 1.5, bottom: -1.5, near: 0.5, far: 6 });
+  sun.shadow.normalBias = 0.004;
+  Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: 0.5, far: 6 });
   scene.add(sun);
   const fill = new THREE.DirectionalLight(0xdcecff, 0.65);
   fill.position.set(2, 1, 2);
@@ -78,49 +78,66 @@ export async function createScene(canvas) {
   cylinder(scene, 0.098, 0.904, black, [0, 0, 0.452]);
   cylinder(scene, 0.138, 0.018, steel, [0, 0, 0.009]);
   cylinder(scene, 0.109, 0.018, steel, [0, 0, 0.9054]);
-  const { x, z, width, height } = PANEL;
   const brass = material(0xc69b56, 0.66, 0.26);
   const blue = material(0x135c9c, 0.43, 0.35);
-  const rubber = material(0x1b242c, 0.05, 0.72);
   const tube = (parent, points, radius, mat) => mesh(parent,
     new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p))), 36, radius, 10),
     mat, [0, 0, 0]);
 
-  // Extrusion rack with slotted uprights, backing rails and adjustable feet.
-  for (const y of [-0.243, 0.243]) {
-    box(scene, [0.45, 0.055, 0.048], enamel, [x + 0.09, y, 0.055]);
-    for (const dx of [-0.10, 0.28]) {
-      cylinder(scene, 0.032, 0.015, rubber, [x + dx, y, 0.008]);
-      cylinder(scene, 0.01, 0.025, steel, [x + dx, y, 0.025], 6);
-    }
-    box(scene, [0.046, 0.048, 1.16], alloy, [x + 0.08, y, 0.657]);
-    box(scene, [0.002, 0.009, 1.14], jaw, [x + 0.057, y, 0.657]);
-    for (const dy of [-0.024, 0.024]) {
-      box(scene, [0.009, 0.002, 1.14], jaw, [x + 0.08, y + dy, 0.657]);
-    }
-    box(scene, [0.048, 0.05, 0.009], black, [x + 0.08, y, 1.237]);
-    for (const h of [0.14, 0.69]) {
-      box(scene, [0.012, 0.046, 0.086], steel, [x + 0.051, y, h]);
-      for (const dz of [-0.024, 0.024]) {
-        cylinder(scene, 0.007, 0.01, alloy, [x + 0.042, y, h + dz], 6).rotation.y = Math.PI / 2;
-      }
+  // The car is held on a low platform with the front door at nozzle height.
+  box(scene, [2.35, 5.12, 0.19], enamel, [SEDAN.x, SEDAN.y, SEDAN.lift - 0.10], 0.035);
+  for (const x of [SEDAN.x - 0.86, SEDAN.x + 0.86]) {
+    box(scene, [0.46, 4.95, 0.024], jaw, [x, SEDAN.y, SEDAN.lift - 0.01]);
+    for (const y of [SEDAN.y - 1.64, SEDAN.y + 1.64]) {
+      box(scene, [0.25, 0.15, 0.19], steel, [x, y, 0.105]);
     }
   }
-  for (const h of [0.14, 0.69, 0.94, 1.19]) {
-    box(scene, [0.034, 0.534, 0.04], enamel, [x + 0.04, 0, h]);
-  }
-  box(scene, [0.024, width + 0.007, height + 0.007], steel, [x + 0.012, 0, z], 0.003);
   const pixels = new Uint8Array(COLS * ROWS * 4);
   const texture = new THREE.DataTexture(pixels, COLS, ROWS);
   texture.flipY = true;
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.magFilter = texture.minFilter = THREE.LinearFilter;
-  const painted = new THREE.MeshStandardMaterial({ map: texture, roughness: 0.34, metalness: 0.13 });
-  const coating = mesh(scene, new THREE.PlaneGeometry(width, height), painted, [x - 0.0003, 0, z]);
-  coating.rotation.set(Math.PI / 2, 0, -Math.PI / 2, 'ZXY');
-  const mapped = new THREE.MeshBasicMaterial({ map: texture, toneMapped: false });
+  const heatmap = { value: false };
   const loader = new GLTFLoader();
-  const assets = await Promise.all(UR5_CHAIN.map(({ link }) => loader.loadAsync(`../assets/ur5/${link}.glb`)));
+  const [assets, { scene: sedan }] = await Promise.all([
+    Promise.all(UR5_CHAIN.map(({ link }) => loader.loadAsync(`../assets/ur5/${link}.glb`))),
+    loader.loadAsync('../assets/automotive/sedan.glb'),
+  ]);
+  sedan.position.set(SEDAN.x, SEDAN.y, SEDAN.lift);
+  const axes = new THREE.Matrix4().makeBasis(
+    new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0),
+  );
+  sedan.setRotationFromMatrix(axes);
+  sedan.traverse(o => {
+    if (!o.isMesh) return;
+    o.castShadow = o.receiveShadow = true;
+    if (!o.name.startsWith('Watertight_14-station_body_shell') || o.material.name !== 'paint') return;
+    o.material = o.material.clone();
+    // Use the original body triangles. Project the raster into the actual
+    // door surface so door curvature, trim and reflections stay visible.
+    o.material.onBeforeCompile = shader => {
+      shader.uniforms.coating = { value: texture };
+      shader.uniforms.heatmap = heatmap;
+      shader.vertexShader = 'varying vec3 coatingPoint;\n' + shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\ncoatingPoint = (modelMatrix * vec4(transformed, 1.0)).xyz;',
+      );
+      shader.fragmentShader = 'uniform sampler2D coating; uniform bool heatmap; varying vec3 coatingPoint;\n' +
+        shader.fragmentShader.replace('#include <map_fragment>', `
+          #include <map_fragment>
+          vec2 uvCoating = vec2(0.5 - coatingPoint.y / ${DOOR.width.toFixed(6)},
+            0.5 + (coatingPoint.z - ${DOOR.z.toFixed(6)}) / ${DOOR.height.toFixed(6)});
+          if (coatingPoint.x < 1.02 && all(greaterThanEqual(uvCoating, vec2(0.0))) &&
+              all(lessThanEqual(uvCoating, vec2(1.0)))) {
+            vec4 deposit = texture2D(coating, uvCoating);
+            float distanceToEdge = min(min(uvCoating.x, uvCoating.y), min(1.0 - uvCoating.x, 1.0 - uvCoating.y));
+            float edge = heatmap ? 1.0 : smoothstep(0.0, 0.055, distanceToEdge);
+            diffuseColor.rgb = mix(diffuseColor.rgb, deposit.rgb, edge * deposit.a);
+          }
+        `);
+    };
+  });
+  scene.add(sedan);
   const links = assets.map(({ scene: link }) => {
     link.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
     link.matrixAutoUpdate = false;
@@ -193,7 +210,7 @@ export async function createScene(canvas) {
     gun.matrixWorldNeedsUpdate = true;
     mist.visible = spraying && !map;
     mist.material.uniforms.phase.value = move.t[sample] * 13;
-    coating.material = map ? mapped : painted;
+    heatmap.value = map;
     paintPixels(map ? move.film : through(sample), pixels, map);
     texture.needsUpdate = true;
   }

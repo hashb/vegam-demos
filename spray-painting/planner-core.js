@@ -2,18 +2,18 @@ import { measureFilm } from './coating.js';
 import { DEFAULT_LIMITS } from '../bin-picking/cell.js';
 import { DOF, TCP_OFFSET, UR5_CHAIN, buildVegamChain, ik, tcpPose } from '../bin-picking/kinematics.js';
 import { UR5_CHAIN as DYNAMIC_CHAIN } from '../ext/robots/ur5.js';
-import { PANEL, STANDOFF, DEFAULT_SETTINGS, RANGES, JERK_LIMIT, SAMPLE_DT } from './cell.js';
+import { DOOR, doorDepth, STANDOFF, DEFAULT_SETTINGS, RANGES, JERK_LIMIT, SAMPLE_DT } from './cell.js';
 
-const EDGE = PANEL.width / 2;
+const EDGE = DOOR.width / 2;
 const LEAD = 0.13;
 
 // A common path in metres. Tool Z points into the panel (+X), local X along
 // the passes (+Y). This wrist branch preserves roll throughout the raster.
 function raster(vegam, spacing, tolerance) {
-  const count = Math.round(PANEL.height / spacing);
+  const count = Math.round(DOOR.height / spacing);
   const points = [], S = [], passes = [];
   let seed = [-1, -1, 1, 0, Math.PI / 2, 0];
-  let y = -EDGE - LEAD, z = PANEL.z + (count - 1) * spacing / 2;
+  let y = -EDGE - LEAD, z = DOOR.z + (count - 1) * spacing / 2;
   function line(toY, toZ) {
     const length = Math.hypot(toY - y, toZ - z);
     const n = Math.max(1, Math.ceil(length / 0.02));
@@ -35,7 +35,7 @@ function raster(vegam, spacing, tolerance) {
     line(direction * (EDGE + LEAD), z);
   }
   // Smooth the 2D raster in the panel plane so pathDeviation is specified
-  // in metres and the gun stays square at a fixed distance. Only the geometry
+  // in metres and the gun follows the door profile at a fixed axial distance. Only the geometry
   // is reused. Both robot plans below compute their own timing.
   const rasterPath = vegam.Path.cubicSpline(points, 2, 'not-a-knot', S);
   const bounds = new vegam.Constraints();
@@ -47,7 +47,8 @@ function raster(vegam, spacing, tolerance) {
     if (!rounded.ok) throw new Error(rounded.message);
     const yz = rounded.path.eval(S, 0);
     const Q = S.map((_, i) => {
-      const point = [PANEL.x - STANDOFF, yz[2 * i], yz[2 * i + 1]];
+      const [y, z] = yz.subarray(2 * i, 2 * i + 2);
+      const point = [doorDepth(y, z) - STANDOFF, y, z];
       const result = ik(point, [1, 0, 0], seed, { tol: 1e-9 });
       if (!result.ok) throw new Error('Panel is out of reach.');
       seed = Array.from(result.q);
@@ -73,7 +74,7 @@ function jointScale({ Q, passes }, speed) {
       total += Math.max(...Q[i].map((v, j) => Math.abs(v - Q[i - 1][j]) / DEFAULT_LIMITS.velocity[j]));
     }
   }
-  return total * speed / (PANEL.width * passes.length);
+  return total * speed / (DOOR.width * passes.length);
 }
 
 // Locate physical panel edges after corner smoothing.

@@ -179,15 +179,15 @@ or scrub the timeline to see how the compliance ellipsoid changes.
 </td>
 </tr>
 <tr>
-<td width="42%" valign="top"><a href="https://hashb.github.io/vegam-demos/spray-painting/"><img src="docs/previews/spray-painting.webp" alt="UR5 spraying a vertical panel"></a></td>
+<td width="42%" valign="top"><a href="https://hashb.github.io/vegam-demos/spray-painting/"><img src="docs/previews/spray-painting.webp" alt="UR5 spray painting a sedan door"></a></td>
 <td valign="top">
 
 ### Spray painting
 
-[Coat a cabinet panel](https://hashb.github.io/vegam-demos/spray-painting/) with
-a UR5. Compare joint limits alone with a tool-frame speed limit across the
-panel and a nozzle jerk limit through the turns. The valve opens and closes
-at the planned times when the nozzle crosses the panel edges.
+[Spray paint a sedan door](https://hashb.github.io/vegam-demos/spray-painting/) with
+a UR5. Compare joint limits alone with a tool-frame speed limit across
+the door and a nozzle jerk limit through the turns. The valve opens and closes
+at the planned times when the nozzle crosses the edges of the spray area.
 
 Change the pass spacing, spray speed, and corner tolerance. A Gaussian spray
 model estimates the coating thickness and shows where it meets the target.

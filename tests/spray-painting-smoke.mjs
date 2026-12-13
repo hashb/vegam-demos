@@ -4,12 +4,13 @@ import createVamp from '../wasm/vamp/ur5_wasm.js';
 import { createVampCollision } from '../bin-picking/vamp-collision.js';
 import { tcpPose } from '../bin-picking/kinematics.js';
 import { createSprayPlanner } from '../spray-painting/planner-core.js';
-import { DEFAULT_SETTINGS, JERK_LIMIT, PANEL, STANDOFF } from '../spray-painting/cell.js';
+import { DEFAULT_SETTINGS, JERK_LIMIT, DOOR, doorDepth, STANDOFF } from '../spray-painting/cell.js';
 import { createFilm, COLS, ROWS } from '../spray-painting/coating.js';
 
 const planner = createSprayPlanner(await createVegam());
 const { env, valid } = createVampCollision(await createVamp(), [
-  { c: [PANEL.x + 0.06, 0, PANEL.z], h: [0.06, PANEL.width / 2, PANEL.height / 2] },
+  { c: [1.82, 0.55, 0.90], h: [0.94, 2.40, 0.49] },
+  { c: [1.82, 0.55, 0.29], h: [1.175, 2.56, 0.11] },
 ]);
 try {
   const { controlled, joint } = planner.plan();
@@ -26,14 +27,14 @@ try {
     }
     for (let i = 0; i < move.t.length; ++i) {
       const q = move.q.subarray(i * 6, i * 6 + 6);
-      assert.ok(valid(q), 'UR5 clearance from panel');
+      assert.ok(valid(q), 'UR5 clearance from car and platform');
       const spraying = move.passes.some(([a, b]) => move.t[i] >= a && move.t[i] <= b);
-      const edgeDistance = Math.abs(move.xyz[3 * i + 1]) - PANEL.width / 2;
+      const edgeDistance = Math.abs(move.xyz[3 * i + 1]) - DOOR.width / 2;
       assert.ok(spraying ? edgeDistance <= 1e-5 : edgeDistance >= -1e-5);
       if (spraying) {
         const pose = tcpPose(q);
-        assert.ok(Math.abs(PANEL.x - pose[3] - STANDOFF) < 1e-5);
-        assert.ok(pose[2] > 0.99999 && pose[4] > 0.99999, 'square to panel with X along pass');
+        assert.ok(Math.abs(doorDepth(pose[7], pose[11]) - pose[3] - STANDOFF) < 1e-5);
+        assert.ok(pose[2] > 0.99999 && pose[4] > 0.99999, 'along the fixed spray axis with X along pass');
         if (move === controlled) assert.ok(Math.abs(move.feed[i] * 1000 - DEFAULT_SETTINGS.speed) < 1);
       }
     }

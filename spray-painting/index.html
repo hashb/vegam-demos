@@ -38,8 +38,8 @@
     </button>
   </header>
   <main>
-    <section id="viewport" aria-label="3D spray painting cell">
-      <canvas id="scene" aria-label="UR5 with an automatic spray gun. Drag to orbit, scroll to zoom."></canvas>
+    <section id="viewport" aria-label="3D automotive spray painting cell">
+      <canvas id="scene" aria-label="UR5 with an automatic spray gun coating a sedan door. Drag to orbit, scroll to zoom."></canvas>
       <div class="scene-info">
         <div class="eyebrow"><i id="lamp"></i><span id="active-mode">Tool speed</span></div>
         <div id="robot-state">Planning raster</div>
@@ -47,7 +47,7 @@
       </div>
       <div class="views">
         <button class="quiet" id="view" type="button" title="Reset 3D view" aria-label="Reset 3D view"><svg><use href="#icon-cube"/></svg></button>
-        <button class="quiet" id="closeup" type="button" title="Panel close-up" aria-label="Panel close-up"><svg><use href="#icon-top"/></svg></button>
+        <button class="quiet" id="closeup" type="button" title="Door close-up" aria-label="Door close-up"><svg><use href="#icon-top"/></svg></button>
       </div>
     </section>
     <div id="transport">
@@ -75,13 +75,13 @@
         <label class="slider">Pass spacing <input id="spacing" type="range" step="5"><output id="spacing-value" for="spacing"></output></label>
         <label class="slider">Spray speed <input id="speed" type="range" step="10"><output id="speed-value" for="speed"></output></label>
         <label class="slider">Corner tolerance <input id="tolerance" type="range" step="1"><output id="tolerance-value" for="tolerance"></output></label>
-        <p class="foot">The gun switches off at the edges. The tool speed plan limits nozzle jerk to 32 m/s³ through the turns.</p>
+        <p class="foot">The gun sprays across a section of the front door and switches off for each turn. The tool speed plan limits nozzle jerk to 32 m/s³ through the turns.</p>
       </section>
       <section>
         <div class="plot-head"><h2>Final thickness</h2><small id="mean"></small></div>
-        <canvas id="film" width="200" height="140" aria-label="Predicted coating thickness over the entire panel"></canvas>
+        <canvas id="film" width="200" height="140" aria-label="Predicted coating thickness over the front door spray area"></canvas>
         <div class="scale"><span>≤30</span><span>45</span><span>60</span><span>75</span><span>≥90 µm</span></div>
-        <label class="check"><input type="checkbox" id="map"> Show final heatmap on panel</label>
+        <label class="check"><input type="checkbox" id="map"> Show final heatmap on door</label>
         <p class="foot">Estimated from a Gaussian spray pattern at constant flow. The target is 60 µm ±10%.</p>
       </section>
     </aside>
