@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { createScene } from './scene.js';
 import { createPlots } from './plots.js';
 import { DEFAULT_SETTINGS, DWELL, MODES } from './planner-core.js';
-import { placements, CASE, PICK_TOP, CONVEYOR, GRIPPER, MASS_RANGE } from './cell.js';
+import { placements, CASE, PICK_TOP, CONVEYOR, GRIPPER, MASS_RANGE, RATED_PAYLOAD, randomMass } from './cell.js';
 import { DOF } from '../bin-picking/kinematics.js';
 import { cellBoxes, caseBox, supportHeight, blockedSideways } from './collision.js';
 
@@ -24,6 +24,7 @@ function readSettings() {
   return {
     ...DEFAULT_SETTINGS,
     mass: Number($('mass').value),
+    mixed: $('mixed').checked,   // each case a random whole-kg mass
     pattern: $('pattern').value,
     layers: Number($('layers-n').value),
     pull: Math.max(10, Number($('pull').value)),
@@ -34,12 +35,14 @@ function readSettings() {
 }
 // Settings that change the fixed limits (all but the case mass).
 const tuneKey = (s) => JSON.stringify([s.pattern, s.layers, s.pull, s.shear, s.friction, s.derating]);
-const planKey = (s) => JSON.stringify([tuneKey(s), s.mass]);
+const planKey = (s) => JSON.stringify([tuneKey(s), s.mixed || s.mass]);
 
 function bindPanel(onChange) {
   let timer = null;
   const changed = () => {
-    $('mass').nextElementSibling.textContent = Number($('mass').value).toFixed(1) + ' kg';
+    $('mass').nextElementSibling.textContent = $('mixed').checked ? `${MASS_RANGE[0]}–${MASS_RANGE[1]} kg`
+      : Number($('mass').value).toFixed(1) + ' kg';
+    $('mass').disabled = $('mixed').checked;
     $('layers-n').nextElementSibling.textContent = $('layers-n').value;
     clearTimeout(timer);
     timer = setTimeout(onChange, 200);
@@ -66,10 +69,10 @@ function createWorker(onEvent) {
     if (m.type === 'ready') return readyResolve(m);
     if (m.type === 'error' && m.id == null) return readyReject(new Error(m.message));
     const p = pending.get(m.id);
-    if (onEvent && m.type !== 'cycle') onEvent(m);
+    if (onEvent && m.type !== 'cycle' && m.type !== 'recover') onEvent(m);
     if (!p) return;
     if (m.type === 'error') { pending.delete(m.id); p.reject(new Error(m.message)); }
-    else if (m.type === 'cycle' || m.type === 'stats-done') { pending.delete(m.id); p.resolve(m); }
+    else if (m.type === 'cycle' || m.type === 'recover' || m.type === 'stats-done') { pending.delete(m.id); p.resolve(m); }
   };
   worker.onerror = (e) => readyReject(new Error(e.message || 'the planner failed to load'));
   worker.postMessage({ type: 'init' });
@@ -148,7 +151,18 @@ async function main() {
   let settings = readSettings();
   let mode = 'torque', nextMode = null;
   let paused = false, playback = 1;
+  // Protective stop when a case falls: the robot halts, the view flashes red.
+  const STOP_TIME = 2.5;  // s, before the robot goes on
+  let stopLeft = 0;
+  function protectiveStop(on) {
+    stopLeft = on ? STOP_TIME : 0;
+    $('viewport').classList.toggle('stopped', on);
+  }
   let pallet = placements(settings.pattern, settings.layers);
+  // Mass of the case for each placement: random whole kilograms when the
+  // weights are mixed (a case that falls is replaced by a new one).
+  const newMasses = () => pallet.map(() => (settings.mixed ? randomMass() : settings.mass));
+  let masses = newMasses();
   let index = 0;              // placement of the case being moved
   let current = null;         // { index, profile, tl, settings }
   let queued = null;          // promise of the next cycle's profiles
@@ -162,6 +176,7 @@ async function main() {
   // --- Cases. ---
   const casePool = [];
   const takeCase = () => casePool.pop() ?? view.makeCase();
+  const BELT_START = CONVEYOR.x0 + CASE.size[0] / 2;  // where the next case comes in
   const flip = new THREE.Matrix4().makeRotationX(Math.PI).setPosition(0, 0, CASE.size[2] / 2);
   function setCaseOnTool(mesh, tcp) {
     mesh.matrixAutoUpdate = false;
@@ -210,13 +225,16 @@ async function main() {
 
   bindPanel(() => {
     const s = readSettings();
-    const reset = s.pattern !== settings.pattern || s.layers !== settings.layers;
+    const reset = s.pattern !== settings.pattern || s.layers !== settings.layers || s.mixed !== settings.mixed;
     const retune = tuneKey(s) !== tuneKey(settings);
     settings = s;
+    if (!reset && !s.mixed) masses = newMasses();
     if (retune) stats.k = null;
-    requestStats();
-    if (reset) restart();
-    else queued = null;  // replan the next case with the new settings
+    if (reset) restart(true);
+    else {
+      requestStats();
+      queued = null;  // replan the next case with the new settings
+    }
     $('note').textContent = reset ? '' : 'New settings from the next case';
   });
 
@@ -245,7 +263,7 @@ async function main() {
     $('stats-state').textContent = stats.k ? 'Planning every case…' : 'Tuning fixed limits…';
     showStats();
     const k = stats.k ?? undefined;
-    const req = statsWorker.call({ type: 'stats', settings, k });
+    const req = statsWorker.call({ type: 'stats', settings, k, masses: settings.mixed ? masses : undefined });
     statsRequest = req;
     req.then(() => { if (statsRequest === req) $('stats-state').textContent = `${pallet.length} cases`; }, () => {});
   }
@@ -277,25 +295,35 @@ async function main() {
     for (let m = MASS_RANGE[0]; m <= MASS_RANGE[1]; ++m) ms.push(m);
     plots.setMass({
       m: ms, torque: ms.map((m) => (stats.masses[m] ? 60 / stats.masses[m] : null)),
-      fixed: done.length ? 60 / mean('fixed') : null, current: settings.mass,
+      fixed: done.length ? 60 / mean('fixed') : null, current: current?.mass ?? masses[index],
     });
   }
 
   // --- Planning the next case. ---
   function request(i) {
-    const s = settings;
+    const s = { ...settings, mass: masses[i] };
     return player.call({ type: 'cycle', index: i, settings: s, k: stats.k ?? undefined })
-      .then((m) => ({ index: i, profile: m.profiles, key: planKey(s), k: stats.k }));
+      .then((m) => ({ index: i, mass: s.mass, profile: m.profiles, key: planKey(settings), k: stats.k }));
   }
 
-  function restart() {
+  // A new pallet. Its statistics change with its case masses when they are mixed.
+  function restart(withStats = settings.mixed) {
+    protectiveStop(false);
     clearPallet();
     pallet = placements(settings.pattern, settings.layers);
+    masses = newMasses();
     index = 0;
     current = null;
     queued = null;
     t = 0;
+    if (withStats) requestStats();
   }
+
+  const toolPath = (move) => {
+    const pts = [];
+    for (let i = 0; i < move.t.length; i += 5) pts.push([move.tool[12 * i], move.tool[12 * i + 1], move.tool[12 * i + 2]]);
+    return pts;
+  };
 
   // Start the next cycle when its plan is ready.
   let starting = false;
@@ -306,7 +334,8 @@ async function main() {
       if (!queued) queued = request(index);
       const want = index;
       const plan = await queued;
-      if (plan.index !== want || plan.key !== planKey(settings) || (!plan.profile.fixed && stats.k)) {
+      if (plan.index !== want || plan.mass !== masses[want] || plan.key !== planKey(settings) ||
+        (!plan.profile.fixed && stats.k)) {
         queued = null;
         return;
       }
@@ -314,19 +343,16 @@ async function main() {
       if (mode === 'fixed' && !plan.profile.fixed) { status('Tuning the fixed limits…'); queued = null; return; }
       const profile = plan.profile[mode];
       profile.tDrop = mode === 'max' ? dropTime(profile) : null;
-      current = { index: want, plans: plan.profile, profile, tl: timeline(profile), mode };
+      current = { index: want, mass: plan.mass, plan, plans: plan.profile, profile, tl: timeline(profile), mode };
       t = 0;
       $('note').textContent = '';
       held = incoming ?? takeCase();
       incoming = null;
       held.visible = true;
+      view.setCaseMass(held, current.mass);
+      showStats();  // the current mass on the mass chart
       plots.setCycle(plotData(profile));
       compare(plan.profile);
-      const toolPath = (move) => {
-        const pts = [];
-        for (let i = 0; i < move.t.length; i += 5) pts.push([move.tool[12 * i], move.tool[12 * i + 1], move.tool[12 * i + 2]]);
-        return pts;
-      };
       view.setPath(toolPath(profile.carry), toolPath(profile.ret));
       $('duration').textContent = current.tl.end.toFixed(2);
       $('place-mark').hidden = false;
@@ -362,9 +388,9 @@ async function main() {
     const tq = plans.torque, fx = plans.fixed, mx = plans.max;
     let html;
     if (show === 'torque') {
-      html = fx ? `This ${settings.mass} kg case takes <b>${tq.cycleTime.toFixed(2)} s</b>, ` +
+      html = fx ? `This ${current.mass} kg case takes <b>${tq.cycleTime.toFixed(2)} s</b>, ` +
         `${(fx.cycleTime - tq.cycleTime).toFixed(2)} s less than with fixed limits, within the motor torques and the cup forces.`
-        : `This ${settings.mass} kg case takes <b>${tq.cycleTime.toFixed(2)} s</b> within the motor torques and the cup forces.`;
+        : `This ${current.mass} kg case takes <b>${tq.cycleTime.toFixed(2)} s</b> within the motor torques and the cup forces.`;
     } else if (show === 'fixed') {
       html = `Fixed limits are tuned for a ${MASS_RANGE[1]} kg case at the worst placement, so every case takes ` +
         (fx ? `about as long: <b>${fx.cycleTime.toFixed(2)} s</b> here.` : 'as long.');
@@ -381,9 +407,15 @@ async function main() {
   let last = performance.now();
   const shown = { time: -1 };
   function frame(now) {
-    const dt = Math.min(0.1, (now - last) / 1000) * playback;
+    const real = Math.min(0.1, (now - last) / 1000), dt = real * playback;
     last = now;
-    if (!paused) advance(dt);
+    if (!paused) {
+      if (stopLeft > 0) {
+        // Stopped: the robot holds still in real time, whatever the playback speed.
+        stopLeft -= real;
+        if (stopLeft <= 0) protectiveStop(false);
+      } else advance(dt);
+    }
     for (const d of [...dropped]) fall(d, paused ? 0 : dt);
     view.render();
     requestAnimationFrame(frame);
@@ -401,6 +433,7 @@ async function main() {
       startNext();
       return;
     }
+    if (current.recovery) { recoveryStep(dt); return; }
     t += dt;
     const { tl, profile } = current;
     const p = pallet[current.index];
@@ -413,7 +446,11 @@ async function main() {
       tcp = pose(profile.carry, t - tl.t1);
       setState('Carrying', p);
       loads = cupsAt(profile.carry, t - tl.t1, 1);
-      if (held && profile.tDrop != null && t - tl.t1 >= profile.tDrop) release(profile.carry, t - tl.t1);
+      if (held && profile.tDrop != null && t - tl.t1 >= profile.tDrop) {
+        release(profile.carry, t - tl.t1);
+        recover();
+        return;
+      }
     } else if (t < tl.t3) {
       tcp = pose(profile.carry, profile.carry.duration);
       setState('Placing', p);
@@ -431,9 +468,13 @@ async function main() {
     // The next case comes in on the belt during the return.
     const u = Math.max(0, Math.min(1, (t - tl.t3) / Math.max(0.5, tl.end - tl.t3)));
     if (t >= tl.t3) {
-      if (!incoming) { incoming = takeCase(); incoming.visible = true; }
-      setCaseOnBelt(incoming, PICK_TOP[0] - (1 - u) * 0.9);
-      view.belt.offset.x = -u * 0.9 / 0.25;
+      if (!incoming) {
+        incoming = takeCase();
+        incoming.visible = true;
+        view.setCaseMass(incoming, masses[(current.index + 1) % pallet.length]);
+      }
+      setCaseOnBelt(incoming, BELT_START + u * (PICK_TOP[0] - BELT_START));
+      view.belt.offset.x = -u * (PICK_TOP[0] - BELT_START) / 0.25;
     }
     plots.setTime(t);
     $('elapsed').style.width = (100 * Math.min(1, t / tl.end)) + '%';
@@ -453,14 +494,14 @@ async function main() {
     $('state').textContent = MODE_NAMES[current.mode];
     $('case-num').textContent = `Case ${p.index + 1} of ${pallet.length} · layer ${p.layer + 1}`;
     const dropNote = dropCount ? ` · ${dropCount} dropped` : '';
-    status(`${label} · ${settings.mass} kg${dropNote}`);
+    status(`${label} · ${current.mass} kg${current.mass > RATED_PAYLOAD ? ' (over rated payload)' : ''}${dropNote}`);
   }
 
   // The case falls off the cups: ballistic, with the tool's velocity, until
   // it lands on the floor or on a box of the cell (conveyor, pallet, cases).
   // Running into the side of a box stops it moving sideways. A case that
-  // lands anywhere but the floor is cleared away after a moment (it shrinks
-  // away), so the robot and the next cases do not run into it.
+  // lands anywhere but the floor slides off onto the floor (slideOff), so
+  // the robot and the next cases do not run into it.
   function release(move, tm) {
     const [i] = sampleAt(move, tm);
     const v = new THREE.Vector3(move.tool[12 * i + 3], move.tool[12 * i + 4], move.tool[12 * i + 5]);
@@ -473,6 +514,9 @@ async function main() {
     m.quaternion.copy(quat);
     dropped.push({ mesh: m, v, w: new THREE.Vector3((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6, 0), rest: false });
     dropCount++;
+    protectiveStop(true);
+    $('state').textContent = 'Protective stop';
+    status(`Stopped · the case fell · ${dropCount} dropped`, true);
     $('note').textContent = `The case fell at ${tm.toFixed(2)} s: a cup reached ${pct(Math.max(move.pull[i], move.shear[i]))} of its limit`;
   }
   const fallBoxes = () => [...cellBoxes(), ...caseBoxes];
@@ -487,16 +531,7 @@ async function main() {
     if (!dt) return;
     const p = d.mesh.position;
     if (d.rest) {
-      if (!d.raised) return;
-      d.restTime += dt;
-      const k = Math.max(0, 1 - (d.restTime - 0.6) / 0.3);  // shrinks away
-      d.mesh.scale.setScalar(Math.max(1e-3, k));
-      if (k === 0) {
-        d.mesh.visible = false;
-        d.mesh.scale.setScalar(1);
-        casePool.push(d.mesh);
-        dropped.splice(dropped.indexOf(d), 1);
-      }
+      if (d.raised) slideOff(d, dt);
       return;
     }
     const boxes = fallBoxes();
@@ -519,8 +554,104 @@ async function main() {
       d.rest = true;
       d.raised = support > 0;
       d.restTime = 0;
+      d.slide = null;
       if (!d.raised) caseBoxes.push({ name: 'dropped case', min: [p.x - hx, p.y - hy, 0], max: [p.x + hx, p.y + hy, 2 * hz] });
     }
+  }
+
+  // A case that landed on the conveyor, the pallet or the stack slides off
+  // the nearest edge and tumbles to the floor. If something higher is in the
+  // way both ways, it is cleared away instead (it shrinks away).
+  const SLIDE_SPEED = 0.8;  // m/s
+  function slideOff(d, dt) {
+    const p = d.mesh.position;
+    const boxes = fallBoxes();
+    const [hx, hy, hz] = halfSizes(d.mesh);
+    const bottom = p.z - hz;
+    if (!d.slide) {
+      const under = boxes.filter((b) => Math.abs(b.max[2] - bottom) < 0.01 &&
+        p.x + hx > b.min[0] && p.x - hx < b.max[0] && p.y + hy > b.min[1] && p.y - hy < b.max[1]);
+      const b = under[0];
+      const edges = b ? [[p.x - b.min[0], -1, 0], [b.max[0] - p.x, 1, 0], [p.y - b.min[1], 0, -1], [b.max[1] - p.y, 0, 1]]
+        : [[0, 1, 0]];
+      const [, dx, dy] = edges.reduce((a, e) => (e[0] < a[0] ? e : a));
+      d.slide = [dx, dy];
+      d.tries = 0;
+    }
+    const x = p.x + d.slide[0] * SLIDE_SPEED * dt, y = p.y + d.slide[1] * SLIDE_SPEED * dt;
+    // Low lips (the conveyor rails) do not stop it.
+    if (blockedSideways(boxes, x, y, hx, hy, bottom + 0.03, p.z + hz)) {
+      if (d.tries++ === 0) { d.slide = [-d.slide[0], -d.slide[1]]; return; }
+      d.restTime += dt;
+      const k = Math.max(0, 1 - d.restTime / 0.3);
+      d.mesh.scale.setScalar(Math.max(1e-3, k));
+      if (k === 0) {
+        d.mesh.visible = false;
+        d.mesh.scale.setScalar(1);
+        casePool.push(d.mesh);
+        dropped.splice(dropped.indexOf(d), 1);
+      }
+      return;
+    }
+    p.x = x;
+    p.y = y;
+    if (supportHeight(boxes, p.x, p.y, hx, hy, bottom + 0.005) < bottom - 0.005) {
+      // Off the edge: it falls, tipping over that edge.
+      d.rest = false;
+      d.v.set(d.slide[0] * SLIDE_SPEED, d.slide[1] * SLIDE_SPEED, 0);
+      d.w.set(-d.slide[1] * 5, d.slide[0] * 5, 0);
+    }
+  }
+
+  // After a dropped case (protective stop): plan the way from here to the
+  // home pose and down to the pick, play it once the stop is over, then try
+  // the same placement again with the next case.
+  function recover() {
+    const r = current.recovery = { plan: null, t: 0, error: null };
+    view.robot.setCupLoad(null);
+    const s = settings;
+    player.call({ type: 'recover', q: q.slice(), index: current.index, settings: s })
+      .then((m) => { r.plan = m.recovery; }, (err) => { r.error = err; });
+    // The same placement comes next, with a new case: a new random mass
+    // when the weights are mixed (then it is planned again).
+    if (settings.mixed) {
+      masses[current.index] = current.mass = randomMass();
+      queued = request(current.index);
+    } else queued = Promise.resolve(current.plan);
+  }
+  const HOME_DWELL = 0.4;  // s, at the home pose
+  function recoveryStep(dt) {
+    const r = current.recovery;
+    if (r.error) {
+      status(String(r.error.message || r.error), true);
+      index = current.index;
+      current = null;
+      return;
+    }
+    if (!r.plan) { status('Planning the way home…'); return; }
+    if (r.t === 0) view.setPath(toolPath(r.plan.home), toolPath(r.plan.approach));
+    r.t += dt;
+    const { home, approach } = r.plan;
+    const t1 = home.duration, t2 = t1 + HOME_DWELL, end = t2 + approach.duration;
+    const p = pallet[current.index];
+    if (r.t < t1) { pose(home, r.t); setState('Going home', p); }
+    else if (r.t < t2) { pose(home, t1); setState('Home', p); }
+    else if (r.t < end) { pose(approach, r.t - t2); setState('Picking the next case', p); }
+    else {
+      pose(approach, approach.duration);
+      index = current.index;  // the slot is still empty
+      current = null;
+      return;
+    }
+    // The next case comes in on the belt meanwhile.
+    const u = Math.min(1, r.t / Math.max(0.5, end));
+    if (!incoming) {
+      incoming = takeCase();
+      incoming.visible = true;
+      view.setCaseMass(incoming, masses[current.index]);
+    }
+    setCaseOnBelt(incoming, BELT_START + u * (PICK_TOP[0] - BELT_START));
+    view.belt.offset.x = -u * (PICK_TOP[0] - BELT_START) / 0.25;
   }
 
   function finishCycle() {
@@ -533,8 +664,7 @@ async function main() {
     }
   }
 
-  restart();
-  requestStats();
+  restart(true);
   view.robot.setConfiguration([-0.83, -1.0, 1.9, -2.47, -Math.PI / 2, 0]);
   requestAnimationFrame(frame);
 }

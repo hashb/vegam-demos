@@ -32,7 +32,10 @@ export const GRIPPER = {
   shear: 22,  // N per cup, |fx| + |fy|
 };
 
-export const MASS_RANGE = [1, 9];  // kg, case mass slider
+// Case masses: whole kilograms up to 150% of the UR5's rated 5 kg payload.
+export const RATED_PAYLOAD = 5;    // kg
+export const MASS_RANGE = [1, Math.floor(1.5 * RATED_PAYLOAD)];  // kg
+export const randomMass = (rng = Math.random) => MASS_RANGE[0] + Math.floor(rng() * (MASS_RANGE[1] - MASS_RANGE[0] + 1));
 export const LAYERS = [1, 4];
 
 // UR5 joint limits: datasheet speeds, and the fastest accelerations and jerks

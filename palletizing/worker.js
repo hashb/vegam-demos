@@ -32,6 +32,16 @@ self.onmessage = async ({ data }) => {
       send({ type, id, index: data.index, profiles: out }, buffers);
       return;
     }
+    if (type === 'recover') {
+      // After a dropped case: home, then down to pick the next case.
+      const pl = placements(settings.pattern, settings.layers)[data.index];
+      const r = planner.planRecovery(data.q, pl, settings);
+      const buffers = [];
+      for (const move of [r.home, r.approach])
+        for (const v of Object.values(move)) if (ArrayBuffer.isView(v)) buffers.push(v.buffer);
+      send({ type, id, recovery: r }, buffers);
+      return;
+    }
     if (type === 'stats') {
       const gen = ++generation;
       const s = settings;
@@ -43,8 +53,10 @@ self.onmessage = async ({ data }) => {
       for (const pl of all) {
         await pause();
         if (gen !== generation) return;
-        const torque = planner.cycleTime(pl, s, 'torque');
-        const fixed = planner.cycleTime(pl, s, 'fixed', k);
+        // Each case at its own mass when the weights are mixed.
+        const mass = data.masses?.[pl.index];
+        const torque = planner.cycleTime(pl, s, 'torque', 1, mass);
+        const fixed = planner.cycleTime(pl, s, 'fixed', k, mass);
         send({ type: 'placement', id, index: pl.index, layer: pl.layer, torque, fixed });
       }
       // Cases per minute against mass: the mean over the first and last case

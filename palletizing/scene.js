@@ -6,7 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { linkPoses, TCP_OFFSET } from '../bin-picking/kinematics.js';
-import { CASE, CONVEYOR, PICK, PALLET, GRIPPER } from './cell.js';
+import { CASE, CONVEYOR, PICK, PALLET, GRIPPER, RATED_PAYLOAD } from './cell.js';
 
 THREE.Object3D.DEFAULT_UP.set(0, 0, 1);
 
@@ -71,6 +71,40 @@ export async function createScene(canvas) {
   const cardboard = new THREE.MeshStandardMaterial({ color: 0xd2a874, roughness: 0.88, map: cardboardTexture() });
   const tape = new THREE.MeshStandardMaterial({ color: 0xc9b48c, roughness: 0.4 });
   const tapeGeometry = new THREE.BoxGeometry(l + 0.002, 0.05, 0.002);
+  // The mass printed on the case: on top beside the tape and on both long
+  // sides. Over the robot's rated payload it is printed in red.
+  const labelMaterials = new Map();
+  function labelMaterial(mass) {
+    if (!labelMaterials.has(mass)) {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 112;
+      const g = c.getContext('2d');
+      const over = mass > RATED_PAYLOAD;
+      g.fillStyle = over ? '#fbe9e7' : '#f6efe2';
+      g.fillRect(4, 4, 248, 104);
+      g.strokeStyle = over ? '#b3261e' : '#2b2b2b';
+      g.lineWidth = 8;
+      g.strokeRect(4, 4, 248, 104);
+      g.fillStyle = g.strokeStyle;
+      g.font = '800 84px system-ui, sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(`${mass} kg`, 128, 60);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      labelMaterials.set(mass, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 }));
+    }
+    return labelMaterials.get(mass);
+  }
+  const topLabel = new THREE.PlaneGeometry(0.12, 0.052), sideLabel = new THREE.PlaneGeometry(0.2, 0.0875);
+  const labelPoses = [
+    // [geometry, position, rotation]: top (beside the tape), then the two long sides.
+    [topLabel, [0, 0.053, h / 2 + 0.0012], [0, 0, 0]],
+    [sideLabel, [0, -w / 2 - 0.0012, 0], [Math.PI / 2, 0, 0]],
+    [sideLabel, [0, w / 2 + 0.0012, 0], [Math.PI / 2, 0, Math.PI]],
+  ];
   function makeCase() {
     const g = new THREE.Group();
     const box = new THREE.Mesh(caseGeometry, cardboard);
@@ -79,8 +113,22 @@ export async function createScene(canvas) {
     const t = new THREE.Mesh(tapeGeometry, tape);
     t.position.z = h / 2;
     g.add(t);
+    g.userData.labels = labelPoses.map(([geometry, p, r]) => {
+      const m = new THREE.Mesh(geometry, labelMaterial(1));
+      m.position.set(...p);
+      m.rotation.set(...r, 'ZXY');  // turned about x, then about z
+      m.visible = false;
+      g.add(m);
+      return m;
+    });
     scene.add(g);
     return g;
+  }
+  function setCaseMass(g, mass) {
+    for (const m of g.userData.labels) {
+      m.material = labelMaterial(mass);
+      m.visible = mass != null;
+    }
   }
 
   // Planned TCP path of the current cycle.
@@ -114,7 +162,7 @@ export async function createScene(canvas) {
   const tube = (pts) => pts.length < 2 ? new THREE.BufferGeometry()
     : new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 200, 0.003, 6);
   return {
-    THREE, scene, camera, controls, robot, makeCase, setCamera, belt,
+    THREE, scene, camera, controls, robot, makeCase, setCaseMass, setCamera, belt,
     setPath(carry, ret) {
       pathCarry.geometry.dispose();
       pathCarry.geometry = tube(carry.map((p) => new THREE.Vector3(...p)));

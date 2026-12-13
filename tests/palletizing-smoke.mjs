@@ -139,6 +139,19 @@ assert.ok(dropped > 0, 'the untuned limits overload the cups with heavy cases');
       }
     }
   }
+  // After a dropped case: from anywhere on a carry, home and back to the pick.
+  {
+    const pl = all[8];
+    const r = planner.planCycle(pl, { ...s, mass: 9 }, 'max');
+    for (const f of [0.2, 0.5, 0.8]) {
+      const i = Math.floor(f * (r.carry.t.length - 1));
+      const qStop = Array.from(r.carry.q.subarray(i * DOF, (i + 1) * DOF));
+      const rec = planner.planRecovery(qStop, pl, s);
+      const end = Array.from(rec.approach.q.slice(-DOF));
+      assert.ok(end.every((v, j) => Math.abs(v - planner.pickPose()[j]) < 1e-6), 'recovery ends at the pick');
+      assert.ok(rec.home.torquePeak <= 1.01 && rec.approach.torquePeak <= 1.01, 'recovery within torque limits');
+    }
+  }
   console.log(`Collisions: none in ${checked} samples of 48 cycles (${((performance.now() - t1) / 1000).toFixed(1)} s)`);
 }
 console.log('ok');
