@@ -148,6 +148,13 @@ async function main() {
   let settings = readSettings();
   let mode = 'torque', nextMode = null;
   let paused = false, playback = 1;
+  // Protective stop when a case falls: the robot halts, the view flashes red.
+  const STOP_TIME = 2.5;  // s, before the robot goes on
+  let stopLeft = 0;
+  function protectiveStop(on) {
+    stopLeft = on ? STOP_TIME : 0;
+    $('viewport').classList.toggle('stopped', on);
+  }
   let pallet = placements(settings.pattern, settings.layers);
   let index = 0;              // placement of the case being moved
   let current = null;         // { index, profile, tl, settings }
@@ -289,6 +296,7 @@ async function main() {
   }
 
   function restart() {
+    protectiveStop(false);
     clearPallet();
     pallet = placements(settings.pattern, settings.layers);
     index = 0;
@@ -381,9 +389,15 @@ async function main() {
   let last = performance.now();
   const shown = { time: -1 };
   function frame(now) {
-    const dt = Math.min(0.1, (now - last) / 1000) * playback;
+    const real = Math.min(0.1, (now - last) / 1000), dt = real * playback;
     last = now;
-    if (!paused) advance(dt);
+    if (!paused) {
+      if (stopLeft > 0) {
+        // Stopped: the robot holds still in real time, whatever the playback speed.
+        stopLeft -= real;
+        if (stopLeft <= 0) protectiveStop(false);
+      } else advance(dt);
+    }
     for (const d of [...dropped]) fall(d, paused ? 0 : dt);
     view.render();
     requestAnimationFrame(frame);
@@ -473,6 +487,9 @@ async function main() {
     m.quaternion.copy(quat);
     dropped.push({ mesh: m, v, w: new THREE.Vector3((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6, 0), rest: false });
     dropCount++;
+    protectiveStop(true);
+    $('state').textContent = 'Protective stop';
+    status(`Stopped · the case fell · ${dropCount} dropped`, true);
     $('note').textContent = `The case fell at ${tm.toFixed(2)} s: a cup reached ${pct(Math.max(move.pull[i], move.shear[i]))} of its limit`;
   }
   const fallBoxes = () => [...cellBoxes(), ...caseBoxes];
