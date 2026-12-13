@@ -144,16 +144,33 @@ Scrub the timeline to inspect the synchronized motion and per-joint torque.
 
 </td>
 </tr>
+<tr>
+<td width="42%" valign="top"><a href="lab-transport/"><img src="docs/previews/lab-transport.webp" alt="A UR5 holding a powered 20 mL pipette over a laboratory bench"></a></td>
+<td valign="top">
+
+### Lab transport
+
+1. [Pipette transfer](lab-transport/) draws 20 mL of water, carries it to a
+   second beaker, dispenses and returns empty. Compare joint limits alone
+   with `ToolJerkNorm` applied at the end of the pipette. The plot shows
+   planned tip jerk during the loaded move. The drop cue uses an
+   illustrative threshold for sustained tip jerk.
+2. [Tube rack](lab-transport/rack.html) carries six open tubes to an analyzer
+   dock. Compare joint limits alone with a tray-frame friction cone and a
+   tool jerk limit. The plots show available friction and estimated spill.
+
+</td>
+</tr>
 </table>
 
 ## Layout
 
 - `adhesive-dispensing/`, `bin-picking/`, `palletizing/`, `arc-welding/`,
-  `inspection/`, `machine-tending/`: the demos. Each `planner-core.js` runs
-  in a web worker and in Node.js.
+  `inspection/`, `machine-tending/`, `lab-transport/`: the demos. The planners
+  run in web workers and in Node.js.
 - `ext/`: C++ extensions built into the vegam module without changing vegam
   (dynamics, torque limits, suction grip, tool-frame limits, image-space
-  velocity). See [`ext/README.md`](ext/README.md).
+  velocity, tray friction). See [`ext/README.md`](ext/README.md).
 - `wasm/`: prebuilt vegam and VAMP modules. See [`wasm/README.md`](wasm/README.md).
 - `assets/`: GLB meshes of the robots, workpieces and items.
 - `scripts/`: rebuild the WebAssembly modules and convert the meshes.

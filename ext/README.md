@@ -19,6 +19,7 @@ by every demo from:
 |---|---|
 | [`robot_model.hpp`](robot_model.hpp) | `RobotModel`: URDF joints and link inertials, fixed links lumped into their parent, a payload on the tool frame, recursive Newton-Euler inverse dynamics, mass matrix, tool pose. Plain C++ and Eigen. |
 | [`suction_grip.hpp`](suction_grip.hpp) | `SuctionGrip`: a `vegam::LinearConstraint` on the cup forces of a vacuum gripper holding the payload (pull and shear per cup, from the payload's linear and angular acceleration). |
+| [`tray_friction.hpp`](tray_friction.hpp) | `TrayFriction` keeps the effective support acceleration within an eight-sided friction cone expressed in the tray frame. |
 | [`tool_frame.hpp`](tool_frame.hpp) | `ToolFrameKinematics`: the tool's velocity, acceleration and jerk expressed in the moving tool frame, through Taylor jets of the `RobotModel` chain. |
 | [`image_velocity.hpp`](image_velocity.hpp) | `PinholeCamera` on the tool frame, and `ImageVelocity`: a `vegam::LinearConstraint` on the pixel speed of world points (motion blur). |
 | [`module.cpp`](module.cpp) | The module: includes vegam's `bindings/wasm.cpp`, then a second `EMSCRIPTEN_BINDINGS(vegam_ext)` block. |
@@ -109,6 +110,24 @@ The extension uses vegam's `constraint::JointTorque` with the RNEA as its
 vegam's own. `jointTorqueRate` passes the same RNEA to
 `constraint::JointTorqueRate`, which differentiates it numerically.
 
+### Tray friction
+
+```js
+// The model finishes at the tray centre with local +Z pointing upward.
+limits.trayFriction(model, 0.19);
+limits.trayFriction(model, 0.19, { s: [s0, s1, s2, s3], v: [16, 1, 1, 16] });
+const support = model.toolSpecificForce(q, qd, qdd);  // three tray-axis values per sample
+```
+
+The tray needs to provide `Rᵀ(a − g)` per unit mass to keep a loose object
+moving with it. The constraint bounds the in-plane component by the normal
+component times the friction coefficient. Eight linear rows inscribe a
+polygon in the circular cone, including positive normal support. The
+position-dependent tray rotation applies to acceleration and gravity. A
+scale of one gives the strict cone. A larger scale adds slack in multiples
+of the level tray's static friction allowance for portions of a path where
+the tray is empty.
+
 ### Tool-frame limits
 
 vegam's `ToolVelocity`, `ToolAcceleration` and `ToolJerk` take a kinematics
@@ -193,5 +212,7 @@ cmake --build build/ext   # writes build/ext/wasm/vegam.{js,wasm}
   against the kinematics and finite differences, and the inspection planner
   (images within the blur budget with the image-space limit, the camera
   speed cap slower and blurred where the camera pans, stop and go slowest).
+- `node tests/lab-transport-smoke.mjs`: tilted tray forces, friction across a
+  path-dependent scale, tool jerk and estimated water spillage.
 - `node tests/planner-smoke.mjs` and `node tests/dispensing-smoke.mjs`: the
   existing demos, unchanged.

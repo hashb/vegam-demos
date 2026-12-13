@@ -48,7 +48,9 @@ if(VEGAM_WASM_SIMD)
 endif()
 
 add_executable(vegam_wasm module.cpp)
-target_include_directories(vegam_wasm PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${vegam_SOURCE_DIR})
+# Only search the vegam root for quoted includes. Its VERSION file otherwise
+# shadows the standard <version> header on case-insensitive filesystems.
+target_compile_options(vegam_wasm PRIVATE -iquote "${vegam_SOURCE_DIR}")
 target_link_libraries(vegam_wasm PRIVATE vegam)
 target_compile_definitions(vegam_wasm PRIVATE VEGAM_VERSION="${VEGAM_VERSION}")
 target_compile_options(vegam_wasm PRIVATE -Wall -Wextra)

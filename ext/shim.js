@@ -86,6 +86,11 @@ const installVegamExt = () => {
   C.imageVelocity = function (camera, points, limit, scale) {
     M.ext_imageVelocity(this, camera, points, limit, opt(scale));
   };
+  // A tray whose local +Z is the upward normal. Scale 1 keeps full contact
+  // and friction limits. Larger values relax the cone while the tray is empty.
+  C.trayFriction = function (model, mu, scale) {
+    M.ext_trayFriction(this, model, mu, opt(scale));
+  };
 };
 if (Module.RobotModel) installVegamExt();
 else addOnPostRun(installVegamExt);

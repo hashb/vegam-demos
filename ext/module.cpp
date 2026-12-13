@@ -1,6 +1,6 @@
 // The vegam WebAssembly module of the demos: vegam's own bindings plus the
 // extensions in this directory (RNEA dynamics, joint torque limits, suction
-// grip, tool-frame limits, image-space velocity).
+// grip, tool-frame limits, image-space velocity, tray friction).
 //
 // vegam's bindings/wasm.cpp is compiled unchanged, as part of this
 // translation unit, so the existing JavaScript API (Path, Constraints,
@@ -16,6 +16,7 @@
 #include "suction_grip.hpp"
 #include "tool_frame.hpp"
 #include "image_velocity.hpp"
+#include "tray_friction.hpp"
 
 namespace {
 
@@ -396,6 +397,26 @@ void imageVelocity(ConstraintsJS& limits, const CameraPtr& camera, const em::val
       std::make_shared<vegam_ext::ImageVelocity>(camera, toPoints(points), limit, piecewiseLinear(scale)));
 }
 
+// Contact force per unit mass at the tool origin, expressed in tool axes.
+em::val toolSpecificForce(const RobotModel& model, const em::val& q, const em::val& qd, const em::val& qdd) {
+  const int n = model.dof();
+  const Vectors Q = toRows(q, n), QD = toRows(qd, n), QDD = toRows(qdd, n);
+  if (QD.size() != Q.size() || QDD.size() != Q.size())
+    throw std::invalid_argument("toolSpecificForce: arrays of different lengths");
+  std::vector<double> out;
+  out.reserve(3 * Q.size());
+  for (std::size_t k = 0; k < Q.size(); ++k) {
+    const auto force = model.toolMotion(Q[k], QD[k], QDD[k]).a;
+    out.insert(out.end(), force.data(), force.data() + 3);
+  }
+  return toFloat64Array(out);
+}
+
+void trayFriction(ConstraintsJS& limits, const RobotModelPtr& model, double mu, const em::val& scale) {
+  if (!model) throw std::invalid_argument("trayFriction: model is null");
+  limits.items.push_back(std::make_shared<vegam_ext::TrayFriction>(*model, mu, piecewiseLinear(scale)));
+}
+
 }  // namespace
 
 EMSCRIPTEN_BINDINGS(vegam_ext) {
@@ -412,7 +433,8 @@ EMSCRIPTEN_BINDINGS(vegam_ext) {
       .function("inverseDynamics", &G<&inverseDynamics>::call)
       .function("massMatrix", &G<&massMatrix>::call)
       .function("toolPose", &G<&toolPose>::call)
-      .function("toolFrameStates", &G<&toolFrameStates>::call);
+      .function("toolFrameStates", &G<&toolFrameStates>::call)
+      .function("toolSpecificForce", &G<&toolSpecificForce>::call);
 
   em::function("ext_jointTorque", &G<&jointTorque>::call);
   em::function("ext_jointTorqueRate", &G<&jointTorqueRate>::call);
@@ -435,4 +457,5 @@ EMSCRIPTEN_BINDINGS(vegam_ext) {
       .function("project", &G<&cameraProject>::call)
       .function("intrinsics", &G<&cameraIntrinsics>::call);
   em::function("ext_imageVelocity", &G<&imageVelocity>::call);
+  em::function("ext_trayFriction", &G<&trayFriction>::call);
 }
