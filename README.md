@@ -8,9 +8,14 @@ WebAssembly. **[Open the demos](https://hashb.github.io/vegam-demos/)**
 Everything runs client-side: planning in WebAssembly, three.js for the scene,
 uPlot for the plots. The site is plain ES modules with no build step.
 
-## Adhesive dispensing
+## Demos
 
-![KUKA dispensing on a curved windshield](docs/adhesive-dispensing.png)
+<table>
+<tr>
+<td width="42%" valign="top"><a href="https://hashb.github.io/vegam-demos/adhesive-dispensing/"><img src="docs/adhesive-dispensing.png" alt="KUKA dispensing on a curved windshield"></a></td>
+<td valign="top">
+
+### Adhesive dispensing
 
 [Windshield bonding](https://hashb.github.io/vegam-demos/adhesive-dispensing/)
 and [gearbox sealing](https://hashb.github.io/vegam-demos/adhesive-dispensing/#gearbox)
@@ -24,9 +29,13 @@ the target speed times the target bead area, so a nozzle that slows down
 leaves a thicker bead. The score is the fraction of the path within ±10% of
 the target cross-section.
 
-## Random bin picking
+</td>
+</tr>
+<tr>
+<td valign="top"><a href="https://hashb.github.io/vegam-demos/bin-picking/"><img src="docs/bin-picking.png" alt="Bin-picking demo"></a></td>
+<td valign="top">
 
-![Bin-picking demo](docs/bin-picking.png)
+### Random bin picking
 
 [`bin-picking/`](bin-picking/): a UR5 with a suction cup picks items from a
 tote and drops them into a carton on a conveyor. Each cycle is one blended
@@ -39,9 +48,13 @@ The same path is timed by vegam (TOPPRA3, jerk-limited) and by TOPPRA
 (second order). Compare motion time, solve time and peak tool jerk. Hover
 or drag on the plots to inspect a pick.
 
-## Palletizing
+</td>
+</tr>
+<tr>
+<td valign="top"><a href="https://hashb.github.io/vegam-demos/palletizing/"><img src="docs/palletizing.png" alt="Palletizing demo"></a></td>
+<td valign="top">
 
-![Palletizing demo](docs/palletizing.png)
+### Palletizing
 
 [`palletizing/`](palletizing/): a UR5 with a four-cup vacuum gripper stacks
 cases of mixed mass (up to 7 kg) onto a pallet. Three ways to time the same
@@ -58,9 +71,13 @@ paths:
 Moves are checked for collisions against the conveyor, the pallet and the
 stack, and raised until clear.
 
-## Arc welding
+</td>
+</tr>
+<tr>
+<td valign="top"><a href="https://hashb.github.io/vegam-demos/arc-welding/"><img src="docs/arc-welding.png" alt="Arc welding demo"></a></td>
+<td valign="top">
 
-![Arc welding demo](docs/arc-welding.png)
+### Arc welding
 
 [`arc-welding/`](arc-welding/): a FANUC M-20iA welds five fillet seams on a
 bracket in one blended plan, with air moves between the seams. The arc comes
@@ -79,13 +96,44 @@ The bead is colored by travel speed against the target. Change the travel
 speed, the weave and stitch welding, and see where the speed dips and which
 limit is binding.
 
+</td>
+</tr>
+<tr>
+<td valign="top"><a href="https://hashb.github.io/vegam-demos/inspection/"><img src="docs/inspection.png" alt="Fly-by inspection demo"></a></td>
+<td valign="top">
+
+### Fly-by inspection
+
+[`inspection/`](inspection/): a UR5 carries a camera over a circuit board and
+takes eleven images in one plan. An image blurs by the distance the scene
+moves on the sensor during the exposure, which depends on the camera's turn
+and the depth of the scene as well as its speed. Three ways to time the
+tour:
+
+- **Image speed**: an image-space velocity constraint in the extension
+  limits how fast points across the image move on the sensor, in a window
+  around each capture. Full speed in between.
+- **Camera speed**: vegam's tool speed limit at each capture, set for a flat
+  target straight ahead. It blurs where the camera pans and is slower than
+  needed elsewhere.
+- **Stop and go**: stops and settles at each capture.
+
+`trajectory.timeAtPathPosition` gives the trigger times, and each image is
+rendered from the planned motion over the exposure. Change the exposure, the
+allowed blur and the window.
+
+</td>
+</tr>
+</table>
+
 ## Layout
 
-- `adhesive-dispensing/`, `bin-picking/`, `palletizing/`, `arc-welding/`: the
-  demos. Each `planner-core.js` runs in a web worker and in Node.js.
+- `adhesive-dispensing/`, `bin-picking/`, `palletizing/`, `arc-welding/`,
+  `inspection/`: the demos. Each `planner-core.js` runs in a web worker and
+  in Node.js.
 - `ext/`: C++ extensions built into the vegam module without changing vegam
-  (dynamics, torque limits, suction grip, tool-frame limits). See
-  [`ext/README.md`](ext/README.md).
+  (dynamics, torque limits, suction grip, tool-frame limits, image-space
+  velocity). See [`ext/README.md`](ext/README.md).
 - `wasm/`: prebuilt vegam and VAMP modules. See [`wasm/README.md`](wasm/README.md).
 - `assets/`: GLB meshes of the robots, workpieces and items.
 - `scripts/`: rebuild the WebAssembly modules and convert the meshes.

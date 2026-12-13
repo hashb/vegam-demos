@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fly-by inspection · vegam demos</title>
+  <script src="../theme.js"></script>
+  <link rel="stylesheet" href="../theme.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 28'%3E%3Cpath fill='%231f5fbf' d='M0 3h8l6 13L23 3h9L14 27Z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/uplot@1.6.32/dist/uPlot.min.css">
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
+        "uplot": "https://cdn.jsdelivr.net/npm/uplot@1.6.32/dist/uPlot.esm.js"
+      }
+    }
+  </script>
+</head>
+<body data-mode="image">
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-5m0-3v-.3"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3.5 5v5h5M4 10a8 8 0 1 1 1.5 7"/></symbol>
+    <symbol id="i-path" viewBox="0 0 24 24"><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="6" r="2.5"/><path d="M7.5 18H16a3 3 0 0 0 0-6H8a3 3 0 0 1 0-6h8.5"/></symbol>
+    <symbol id="i-cube" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7l9-5Zm0 20V12l9-5M3 7l9 5"/></symbol>
+    <symbol id="i-zoom" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5M10.5 8v5M8 10.5h5"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="m7 4 13 8-13 8Z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14M16 5v14"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 16 5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.5"/></symbol>
+    <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 17a8 8 0 1 1 16 0"/><path d="m12 17 4-6"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4Z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+  </svg>
+  <header>
+    <a class="brand" href="../" aria-label="vegam demos">vegam</a>
+    <h1>Fly-by inspection</h1>
+    <button class="quiet" id="explain"><svg><use href="#i-info"/></svg>How it works</button>
+    <a class="quiet" href="https://hashb.github.io/vegam-topp3-dev/" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24"><path d="M12 6c-3-2-6-2-10-1v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1v14"/></svg>Docs
+    </a>
+    <a class="quiet" href="https://github.com/hashb/vegam-demos" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24"><path d="m7.5 6-6 6 6 6m9-12 6 6-6 6M14 4l-4 16"/></svg>Source
+    </a>
+    <button class="quiet" id="theme" aria-label="Change theme">
+      <svg viewBox="0 0 24 24" class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+      <svg viewBox="0 0 24 24" class="moon"><path d="M20.5 14a9 9 0 0 1-10.6-10.6A9 9 0 1 0 20.5 14Z"/></svg>
+    </button>
+  </header>
+  <main>
+    <section id="viewport" aria-label="UR5 inspection cell">
+      <canvas id="scene" aria-label="3D inspection cell. Drag to orbit, scroll to zoom."></canvas>
+      <div class="scene-info">
+        <div class="eyebrow"><i class="dot"></i><span id="state">Starting</span></div>
+        <div id="status">Loading the cell…</div>
+        <div id="note"></div>
+      </div>
+      <div class="views">
+        <button id="orbit" title="Whole cell" aria-label="Whole cell"><svg><use href="#i-cube"/></svg></button>
+        <button id="closeup" title="Close-up of the board" aria-label="Close-up of the board"><svg><use href="#i-zoom"/></svg></button>
+        <span></span>
+        <label title="Show camera path and captures"><input type="checkbox" id="show-path" checked aria-label="Show camera path and captures"><svg><use href="#i-path"/></svg></label>
+      </div>
+      <div class="viewer" id="viewer" hidden>
+        <div class="viewer-head"><b id="viewer-title"></b><span id="viewer-blur"></span>
+          <button class="quiet close" id="viewer-close" aria-label="Close image"><svg><use href="#i-close"/></svg></button></div>
+        <div class="viewer-images">
+          <figure><canvas id="viewer-image" width="306" height="256" aria-label="Camera image"></canvas><figcaption>Whole image</figcaption></figure>
+          <figure><canvas id="viewer-detail" width="160" height="134" aria-label="Detail at full resolution"></canvas><figcaption>Detail at full resolution</figcaption></figure>
+        </div>
+        <div class="foot" id="viewer-foot"></div>
+      </div>
+    </section>
+    <div id="transport">
+      <button id="pause" title="Pause (space)" aria-label="Pause"><svg><use href="#i-pause"/></svg></button>
+      <select id="playback" aria-label="Playback speed" title="Playback speed">
+        <option value="0.25">¼×</option><option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option>
+      </select>
+      <div class="track" id="track"><div id="elapsed"></div></div>
+      <span class="clock"><b id="time">0.0</b> / <span id="duration">0.0</span> s</span>
+      <button id="restart" class="quiet" title="Inspect a new board" aria-label="Inspect a new board"><svg><use href="#i-reset"/></svg><span>New board</span></button>
+    </div>
+
+    <aside id="panel">
+      <section class="compare">
+        <h2>Motion at the captures</h2>
+        <div id="modes" role="group" aria-label="How the camera motion is limited at each capture">
+          <button data-mode="image" aria-pressed="true"><svg><use href="#i-image"/></svg>Image speed<small>fly-by, px/s</small></button>
+          <button data-mode="tool" aria-pressed="false"><svg><use href="#i-gauge"/></svg>Camera speed<small>fly-by, m/s</small></button>
+          <button data-mode="stop" aria-pressed="false"><svg><use href="#i-stop"/></svg>Stop and go<small>settle, then shoot</small></button>
+        </div>
+        <p id="insight"></p>
+        <table aria-label="Comparison of the three plans">
+          <thead><tr><th>Tour</th><th class="m-image">Image</th><th class="m-tool">Camera</th><th class="m-stop">Stop</th></tr></thead>
+          <tbody>
+            <tr title="From the ready pose, every capture, back to the ready pose"><th>Cycle time</th><td id="cycle-image">–</td><td id="cycle-tool">–</td><td id="cycle-stop">–</td></tr>
+            <tr title="Images with motion blur within the allowed blur"><th>Sharp images</th><td id="sharp-image">–</td><td id="sharp-tool">–</td><td id="sharp-stop">–</td></tr>
+            <tr title="Largest motion blur over the images, in pixels"><th>Worst blur</th><td id="worst-image">–</td><td id="worst-tool">–</td><td id="worst-stop">–</td></tr>
+            <tr title="Time to plan, in parallel workers"><th>Planned in</th><td id="ms-image">–</td><td id="ms-tool">–</td><td id="ms-stop">–</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="images">
+        <h2>Images <small id="shot-count"></small></h2>
+        <div id="shots"></div>
+        <p class="foot">Rendered from the planned motion over the exposure. The camera fires at <code>trajectory.timeAtPathPosition</code> of each capture.</p>
+      </section>
+
+      <form id="settings">
+        <h2>Camera<button type="reset" class="quiet"><svg><use href="#i-reset"/></svg>Reset</button></h2>
+        <label class="slider">Exposure<input type="range" id="exposure" min="100" max="1000" step="50" value="300"><output></output></label>
+        <label class="slider">Allowed blur<input type="range" id="blur" min="0.5" max="3" step="0.25" value="1"><output></output></label>
+        <label class="slider">Window<input type="range" id="window" min="3" max="30" step="1" value="15"><output></output></label>
+        <details>
+          <summary>Limits</summary>
+          <label class="lim">Camera acceleration<input type="number" id="accel" aria-label="Camera acceleration limit" value="6" step="1" min="1"> m/s²</label>
+          <label class="lim">Settle, stop and go<input type="number" id="settle" aria-label="Settle time when stopping" value="150" step="10" min="0"> ms</label>
+        </details>
+        <div class="foot" id="plan-info">UR5 · 5 MP camera, 16 mm lens · TOPPRA3 · WebAssembly</div>
+      </form>
+    </aside>
+
+    <section id="plots" aria-label="Motion blur and limits">
+      <div class="plot-row">
+        <div>
+          <div class="plot-head"><h2>Motion blur <small>px over the exposure</small></h2>
+            <div class="legend"><span class="key" style="--key: var(--series)">Window</span><span class="key dash" style="--key: var(--limit)">Allowed</span></div>
+          </div>
+          <div id="plot-blur"></div>
+        </div>
+        <div>
+          <div class="plot-head"><h2>Limit use</h2><div class="legend" id="limit-legend"></div></div>
+          <div id="plot-limits"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="method">
+    <div class="dialog-head"><h2>Sharp images without stopping</h2><button class="quiet close" aria-label="Close explanation"><svg><use href="#i-close"/></svg></button></div>
+    <p>A UR5 carries a camera over a circuit board and takes eleven images: solder joints, connectors and chips, several from an angle. Stopping for each image spends most of the cycle braking, settling and speeding up again. Taking it on the fly saves that time, but the image blurs if the scene moves across the sensor during the exposure.</p>
+    <p>Blur is the distance a point travels on the sensor while the shutter is open. It depends on how fast the camera moves, how far away the target is and how fast the camera turns. A turn of 1 rad/s moves the image by f pixels per second, about 4600 px/s with this lens, even if the camera itself stands still.</p>
+    <p><b class="m-image">Image speed</b> limits what blurs the image: the speed at which points across the field of view move on the sensor, at most the allowed blur over the exposure. It is a new constraint in the demo's C++ extension. The pixel velocity of a point is linear in the joint velocities, so along the path it is an exact bound on the path speed, like vegam's tool speed limit, and it includes the camera's rotation and the depth of each point. It applies within a window around each capture, and the robot moves at full speed in between.</p>
+    <p><b class="m-tool">Camera speed</b> uses vegam's tool speed limit instead, at the speed that would give the allowed blur for a flat target straight ahead. It ignores rotation, so it blurs where the camera pans, and it is slower than needed where the camera swings around the target.</p>
+    <p><b class="m-stop">Stop and go</b> stops at each capture, waits for the arm to settle and takes the image. The images are sharp, and the tour is slow.</p>
+    <p>The camera fires at the time <code>trajectory.timeAtPathPosition</code> gives for each capture. The images are rendered from the planned motion over the exposure. Robot kinematics and joint speeds are from Universal Robots' URDF; the accelerations, jerks, camera and board are illustrative.</p>
+  </dialog>
+  <script type="module" src="main.js"></script>
+</body>
+</html>

@@ -80,6 +80,12 @@ const installVegamExt = () => {
   C.toolFrameJerk = function (model, limit, options, scale) {
     M.ext_toolFrameJerk(this, model, limit, opt(options), opt(scale));
   };
+  // Pixel speed limit [px/s] on world points seen by a camera on the model's
+  // tool frame: camera = new vegam.Camera(model, { fx, fy, cx, cy }),
+  // `points`: [[x, y, z], ...]. `scale`: { s, v } along the path.
+  C.imageVelocity = function (camera, points, limit, scale) {
+    M.ext_imageVelocity(this, camera, points, limit, opt(scale));
+  };
 };
 if (Module.RobotModel) installVegamExt();
 else addOnPostRun(installVegamExt);
