@@ -353,25 +353,39 @@ async function main() {
     plan();
   }
 
-  function begin(p) {
-    current = { ...p, traj: p.profiles[mode], t0: simTime, released: !p.holding };
-    const { traj } = current;
-    preview = null;
-    $('pending').textContent = '';
-    $('cycle-num').textContent = 'Cycle ' + String(++cycleCount).padStart(2, '0');
-    // Path display.
+  function showPiecePath(traj, pieceIdx) {
     const pts = [], carry = [];
     const T = traj.tool;
-    for (let i = 0; i < traj.t.length; i += 2) {
+    const pArr = traj.piece;
+    const iStart = pArr ? pArr.indexOf(pieceIdx) : 0;
+    const iEnd = pArr ? pArr.lastIndexOf(pieceIdx) : traj.t.length - 1;
+    const lo = Math.max(0, iStart), hi = iEnd >= lo ? iEnd : traj.t.length - 1;
+    for (let i = lo; i <= hi; i += 2) {
       const v = new THREE.Vector3(T[12 * i], T[12 * i + 1], T[12 * i + 2]);
       pts.push(v);
       if (traj.geom.labels[traj.seg[i]]?.carry) carry.push(v);
     }
-    const keys = traj.geom.keys.map((k) => {
+    if ((hi - lo) % 2 !== 0) {
+      const v = new THREE.Vector3(T[12 * hi], T[12 * hi + 1], T[12 * hi + 2]);
+      pts.push(v);
+      if (traj.geom.labels[traj.seg[hi]]?.carry) carry.push(v);
+    }
+    const c0 = traj.cuts ? traj.cuts[pieceIdx] : 0;
+    const c1 = traj.cuts ? traj.cuts[pieceIdx + 1] : traj.geom.waypoints.length - 1;
+    const keys = traj.geom.keys.filter((k) => k >= c0 && k <= c1).map((k) => {
       const P = tcpPose(traj.geom.waypoints[k]);
       return new THREE.Vector3(P[3], P[7], P[11]);
     });
     view.setPath(pts, carry, keys);
+  }
+
+  function begin(p) {
+    current = { ...p, traj: p.profiles[mode], t0: simTime, released: !p.holding, pieceIdx: 0 };
+    const { traj } = current;
+    preview = null;
+    $('pending').textContent = '';
+    $('cycle-num').textContent = 'Cycle ' + String(++cycleCount).padStart(2, '0');
+    showPiecePath(traj, 0);
     view.setGraspMarker(p.target?.point, p.target?.normal);
     compare(p.profiles, p.target);
     showProfile();
@@ -386,6 +400,11 @@ async function main() {
     $('time').textContent = t.toFixed(2);
     $('elapsed').style.width = 100 * t / traj.duration + '%';
     const [i] = sampleIndex(traj.t, t);
+    const pIdx = traj.piece ? traj.piece[i] : 0;
+    if (pIdx !== current.pieceIdx) {
+      current.pieceIdx = pIdx;
+      showPiecePath(traj, pIdx);
+    }
     const l = traj.geom.labels[traj.seg[i]];
     let label;
     $('tilt').hidden = !holding || t >= traj.tRelease;

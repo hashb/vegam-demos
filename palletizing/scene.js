@@ -159,6 +159,11 @@ export async function createScene(canvas) {
   new ResizeObserver(resize).observe(canvas.parentElement);
   resize();
 
+  let pathVisible = true, activePath = 'carry';
+  function updatePathVisibility() {
+    pathCarry.visible = pathVisible && activePath === 'carry';
+    pathReturn.visible = pathVisible && activePath === 'ret';
+  }
   const tube = (pts) => pts.length < 2 ? new THREE.BufferGeometry()
     : new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 200, 0.003, 6);
   return {
@@ -168,8 +173,10 @@ export async function createScene(canvas) {
       pathCarry.geometry = tube(carry.map((p) => new THREE.Vector3(...p)));
       pathReturn.geometry.dispose();
       pathReturn.geometry = tube(ret.map((p) => new THREE.Vector3(...p)));
+      updatePathVisibility();
     },
-    showPath(v) { pathCarry.visible = pathReturn.visible = v; },
+    setActivePath(which) { activePath = which; updatePathVisibility(); },
+    showPath(v) { pathVisible = v; updatePathVisibility(); },
     render() {
       controls.update();
       renderer.render(scene, camera);

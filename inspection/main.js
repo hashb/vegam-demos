@@ -148,6 +148,7 @@ async function main() {
   let mode = 'image';
   let plans = {};          // mode -> prepared plan, for the current settings
   let generation = 0;
+  let shownStopSeg = -1;
   let pinned = null;       // capture shown in the viewer by a click (null: follow the tour)
   let viewerClosed = false;
   const q = new Array(DOF).fill(0);
@@ -231,11 +232,33 @@ async function main() {
     [...$('shots').children].forEach((el, i) => el.classList.toggle('taken', i <= k));
   }
 
+  function setStopSegmentPath(plan, seg) {
+    const p = plan.profile;
+    const t0 = seg <= 0 ? 0 : plan.captures[seg - 1].t;
+    const t1 = seg >= plan.captures.length ? p.duration : plan.captures[seg].t;
+    const i0 = Math.max(0, Math.floor(t0 / SAMPLE_DT));
+    const i1 = Math.min(plan.n - 1, Math.ceil(t1 / SAMPLE_DT));
+    const step = 2, count = Math.max(2, Math.ceil((i1 - i0 + 1) / step));
+    const pts = new Float32Array(3 * count);
+    for (let k = 0; k < count; ++k) {
+      const idx = Math.min(i1, i0 + k * step);
+      pts.set(p.cam.subarray(3 * idx, 3 * idx + 3), 3 * k);
+    }
+    view.setPath(pts);
+  }
+
   // Play `plan` from time t0.
   function play(plan, t0 = 0) {
     current = plan;
     for (const c of plan.captures) if (!c.image) c.image = view.capture(c.q, c.qd, plan.settings.exposure);
-    view.setPath(plan.pts);
+    shownStopSeg = -1;
+    if (plan.profile.mode === 'stop') {
+      const seg = plan.captures.filter((c) => c.t <= t0).length;
+      setStopSegmentPath(plan, seg);
+      shownStopSeg = seg;
+    } else {
+      view.setPath(plan.pts);
+    }
     view.setMarkers(plan.captures.map((c) => ({ pose: c.pose, points: c.points, blurred: c.blurred })));
     plots.set(plan.plot);
     buildShots(plan);
@@ -348,6 +371,13 @@ async function main() {
       view.robot.setConfiguration(q);
       // Captures up to now.
       const k = current.captures.findLastIndex((c) => c.t <= t);
+      if (current.profile.mode === 'stop') {
+        const seg = k + 1;
+        if (seg !== shownStopSeg) {
+          setStopSegmentPath(current, seg);
+          shownStopSeg = seg;
+        }
+      }
       if (k !== taken) {
         if (k > taken) view.flash(k);
         taken = k;

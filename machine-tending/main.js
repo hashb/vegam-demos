@@ -29,6 +29,7 @@ let time = 0, hold = 0;
 let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
 let playback = 1;
 let renderedTime = -1;
+let renderedMoveIdx = -1;
 let requestId = 0, pending = false, requestedAgain = false, debounce;
 let seriesData = null;
 
@@ -290,7 +291,7 @@ function applyMode(nextMode, preserveTime = true) {
   }
   hold = 0;
   $('duration').textContent = plan.duration.toFixed(2);
-  scene?.setPaths(plan.moves);
+  renderedMoveIdx = -1;
   setTimeline(plan);
   seriesData = buildPlotSeries(plan);
   speedChart.setData([seriesData.t, seriesData.speed], plan.duration);
@@ -345,8 +346,12 @@ worker.onerror = (event) => { $('insight').textContent = event.message || 'The p
 function showFrame() {
   const plan = activePlan();
   if (!plan) return;
-  const moveIndex = plan.moves.findLastIndex((m) => time >= m.start);
-  const move = plan.moves[Math.max(0, moveIndex)];
+  const moveIndex = Math.max(0, plan.moves.findLastIndex((m) => time >= m.start));
+  const move = plan.moves[moveIndex];
+  if (moveIndex !== renderedMoveIdx) {
+    scene?.setPaths([move]);
+    renderedMoveIdx = moveIndex;
+  }
   const waitingAtDoor = moveIndex === 2 && move.idleWait > 0 && time > move.end;
   const local = clamp(time - move.start, 0, move.duration);
   const sample = clamp(Math.floor(local / CONTROLLER_TICK), 0, move.t.length - 1);
@@ -444,7 +449,7 @@ createScene($('scene')).then((view) => {
   view.setFrame(HOME, POSES.pick, false, 1, false, false);
   const plan = activePlan();
   if (plan) {
-    view.setPaths(plan.moves);
+    renderedMoveIdx = -1;
     renderedTime = -1;
     showFrame();
   }

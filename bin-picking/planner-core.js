@@ -396,7 +396,7 @@ export function createPlanner({ vegam, vamp, limits }) {
       geom.labels.forEach((l, j) => { if (!l.linear) { all.add(j); all.add(j + 1); } });
       cuts = [...all].sort((a, b) => a - b);
     }
-    const out = { t: [], q: [], qd: [], qdd: [], qddd: [], seg: [], progress: [] };
+    const out = { t: [], q: [], qd: [], qdd: [], qddd: [], seg: [], piece: [], progress: [] };
     let tOff = 0;
     let tRelease = null;
     let releaseRange = null;
@@ -421,6 +421,7 @@ export function createPlanner({ vegam, vamp, limits }) {
         let j = 0;
         while (j + 2 < sPos.length && sv > sPos[j + 1]) ++j;
         out.seg.push(i0 + j);
+        out.piece.push(k);
         // Shared geometric coordinate, independent of the solver's clock.
         out.progress.push(i0 + j + (sv - sPos[j]) / (sPos[j + 1] - sPos[j]));
       }
@@ -437,6 +438,8 @@ export function createPlanner({ vegam, vamp, limits }) {
       qdd: Float64Array.from(out.qdd),
       qddd: Float64Array.from(out.qddd),
       seg: Int32Array.from(out.seg),
+      piece: Int32Array.from(out.piece),
+      cuts,
       progress: Float64Array.from(out.progress),
       duration: tOff,
       tRelease,

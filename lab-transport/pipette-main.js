@@ -19,7 +19,7 @@ $('tip-jerk-value').textContent = `${control.value} m/s³`;
 let scene = null, profiles = null, mode = 'protected';
 let time = 0, hold = 0, playback = 1;
 let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
-let lastFrame = -1, request = 0, busy = false, requestedCap, delay;
+let lastFrame = -1, lastPathKey = null, request = 0, busy = false, requestedCap, delay;
 let plotTransfer = null, plotOther = null;
 
 const phaseButtons = Object.entries(PHASE_NAMES).map(([key, label]) => {
@@ -225,7 +225,7 @@ function selectMode(value) {
     $('duration').textContent = cycle(plotTransfer).duration.toFixed(2);
     updateTrackDecorations(plotTransfer);
     updateTable();
-    scene?.setPath(plotTransfer.tool, profiles.returnMove.tool, 12);
+    lastPathKey = null;
     jerkChart.setData([Array.from(plotTransfer.t), Array.from(plotTransfer.jerk)], plotTransfer.duration);
     accelChart.setData([
       Array.from(plotTransfer.t),
@@ -308,6 +308,13 @@ function showFrame() {
     delivered = PIPETTE.capacity - lost;
   }
 
+  const pathKey = phase === 'return' ? 'return' : phase === 'transfer' || phase === 'aspirate' ? 'transfer' : 'none';
+  if (pathKey !== lastPathKey) {
+    if (pathKey === 'transfer') scene?.setPath(transfer.tool, null, 12);
+    else if (pathKey === 'return') scene?.setPath(null, returning.tool, 12);
+    else scene?.setPath(null, null, 12);
+    lastPathKey = pathKey;
+  }
   scene?.setFrame({ q, aspirated, delivered, volume: aspirated - delivered - lost, phase, drip: transfer.drip, dripAge });
   $('status').textContent = {
     aspirate: 'Drawing 20 mL from source',
@@ -384,7 +391,7 @@ function frame(now) {
 createScene($('scene'), { pipette: true }).then((view) => {
   scene = view;
   if (profiles) {
-    scene.setPath(profiles[mode].tool, profiles.returnMove.tool, 12);
+    lastPathKey = null;
     lastFrame = -1;
   }
 }).catch((error) => {

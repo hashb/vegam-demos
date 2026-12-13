@@ -22,7 +22,7 @@ $('friction-value').value = Number(friction.value).toFixed(2);
 let scene = null, profiles = null, mode = 'protected';
 let time = 0, hold = 0, playback = 1;
 let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
-let id = 0, debounce, busy = false, requestedFriction, lastRender = -1;
+let id = 0, debounce, busy = false, requestedFriction, lastRender = -1, lastPathKey = null;
 let activeCarry = null, activeWave = null, activeSpill = null, activeSpillEvents = [];
 
 const cycleTime = (p) => p.carry.duration + RELEASE_TIME + p.empty.duration;
@@ -208,7 +208,7 @@ function selectMode(selected) {
     $('duration').textContent = cycleTime(next).toFixed(2);
     updateTrackDecorations(next);
     updateTable();
-    scene?.setPath(next.carry.xyz, next.empty.xyz, 3);
+    lastPathKey = null;
     accelChart.setData([Array.from(activeCarry.t), Array.from(activeCarry.planar), Array.from(activeCarry.limit)], activeCarry.duration);
     waveChart.setData([Array.from(activeCarry.t), Array.from(activeWave)], activeCarry.duration);
   }
@@ -277,6 +277,13 @@ function showFrame() {
   const settling = Math.exp(-12 * afterCarry);
   const visibleSpots = activeSpillEvents.filter((ev) => time >= ev.t);
 
+  const pathKey = isCarrying ? 'carry' : releasing ? 'none' : 'empty';
+  if (pathKey !== lastPathKey) {
+    if (pathKey === 'carry') scene?.setPath(carry.xyz, null, 3);
+    else if (pathKey === 'empty') scene?.setPath(null, empty.xyz, 3);
+    else scene?.setPath(null, null, 3);
+    lastPathKey = pathKey;
+  }
   scene?.setFrame(
     q,
     isCarrying ? null : carry.q.subarray(-DOF),
@@ -353,7 +360,7 @@ createScene($('scene')).then((view) => {
   scene = view;
   if (profiles) {
     scene.setDockPoses(profiles.protected.carry.q.subarray(0, DOF), profiles.protected.carry.q.subarray(-DOF));
-    scene.setPath(profiles[mode].carry.xyz, profiles[mode].empty.xyz, 3);
+    lastPathKey = null;
     lastRender = -1;
   }
 }).catch((error) => {

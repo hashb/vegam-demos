@@ -439,10 +439,12 @@ async function main() {
     const p = pallet[current.index];
     let tcp, loads = null;
     if (t < tl.t1) {
+      view.setActivePath('carry');
       tcp = pose(profile.carry, 0);
       setState('Vacuum on', p);
       loads = cupsAt(profile.carry, 0, Math.min(1, t / tl.t1));
     } else if (t < tl.t2) {
+      view.setActivePath('carry');
       tcp = pose(profile.carry, t - tl.t1);
       setState('Carrying', p);
       loads = cupsAt(profile.carry, t - tl.t1, 1);
@@ -452,9 +454,11 @@ async function main() {
         return;
       }
     } else if (t < tl.t3) {
+      view.setActivePath('none');
       tcp = pose(profile.carry, profile.carry.duration);
       setState('Placing', p);
     } else if (t < tl.end) {
+      view.setActivePath('ret');
       if (held) { placed.push(held); caseBoxes.push(caseBox(pallet[current.index])); held = null; }
       tcp = pose(profile.ret, t - tl.t3);
       setState('Returning', p);
@@ -634,9 +638,9 @@ async function main() {
     const { home, approach } = r.plan;
     const t1 = home.duration, t2 = t1 + HOME_DWELL, end = t2 + approach.duration;
     const p = pallet[current.index];
-    if (r.t < t1) { pose(home, r.t); setState('Going home', p); }
-    else if (r.t < t2) { pose(home, t1); setState('Home', p); }
-    else if (r.t < end) { pose(approach, r.t - t2); setState('Picking the next case', p); }
+    if (r.t < t1) { view.setActivePath('carry'); pose(home, r.t); setState('Going home', p); }
+    else if (r.t < t2) { view.setActivePath('none'); pose(home, t1); setState('Home', p); }
+    else if (r.t < end) { view.setActivePath('ret'); pose(approach, r.t - t2); setState('Picking the next case', p); }
     else {
       pose(approach, approach.duration);
       index = current.index;  // the slot is still empty
