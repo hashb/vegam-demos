@@ -11,13 +11,15 @@ by every demo from:
   stays the same;
 - the extensions here, which use only vegam's public C++ API: built-in
   constraints with callbacks (`constraint::JointTorque`,
-  `constraint::JointTorqueRate`) and, for new constraints,
-  `vegam::LinearConstraint` subclasses.
+  `constraint::JointTorqueRate`, `constraint::ToolVelocity`,
+  `constraint::ToolAcceleration`, `constraint::ToolJerk`) and, for new
+  constraints, `vegam::LinearConstraint` subclasses.
 
 | File | Contents |
 |---|---|
 | [`robot_model.hpp`](robot_model.hpp) | `RobotModel`: URDF joints and link inertials, fixed links lumped into their parent, a payload on the tool frame, recursive Newton-Euler inverse dynamics, mass matrix, tool pose. Plain C++ and Eigen. |
 | [`suction_grip.hpp`](suction_grip.hpp) | `SuctionGrip`: a `vegam::LinearConstraint` on the cup forces of a vacuum gripper holding the payload (pull and shear per cup, from the payload's linear and angular acceleration). |
+| [`tool_frame.hpp`](tool_frame.hpp) | `ToolFrameKinematics`: the tool's velocity, acceleration and jerk expressed in the moving tool frame, through Taylor jets of the `RobotModel` chain. |
 | [`module.cpp`](module.cpp) | The module: includes vegam's `bindings/wasm.cpp`, then a second `EMSCRIPTEN_BINDINGS(vegam_ext)` block. |
 | [`shim.js`](shim.js) | Appended to `vegam.js` (`--post-js`): JavaScript methods with optional arguments, and the constraint methods on `Constraints.prototype`. |
 | [`robots/ur5.js`](robots/ur5.js) | UR5 chain with approximate ROS-Industrial inertials, and its rated joint torques. |
@@ -60,6 +62,17 @@ grip.ratios(q, qd, qdd);  // per sample: pull / limit of each cup, then shear / 
 grip.wrench(q, qd, qdd);  // per sample: force and moment on the payload, tool frame
 ```
 
+```js
+// Limits on the tool's motion along its own axes (velocity, acceleration or
+// jerk, symmetric), per axis or for all three, with a scale along the path.
+// The model's tool frame is the frame the limits use: add fixed frames to the
+// chain to choose it.
+limits.toolFrameVelocity(model, 0.012, { axes: [0] }, scale);  // x only
+limits.toolFrameAcceleration(model, [1, 1, 2]);
+limits.toolFrameJerk(model, 5, {}, scale);
+model.toolFrameStates(q, qd, qdd, qddd);  // per sample: position (world), then v, a, j in the tool frame
+```
+
 The tool frame is the frame after the last joint of the chain (for
 `UR5_CHAIN`, `tool0`, with z out of the flange). A constraint keeps a copy of
 the model as it was when it was added, so a later `setPayload` does not change
@@ -85,6 +98,16 @@ The extension uses vegam's `constraint::JointTorque` with the RNEA as its
 `inv_dyn` callback, so friction, derating, limit checks and the solvers are
 vegam's own. `jointTorqueRate` passes the same RNEA to
 `constraint::JointTorqueRate`, which differentiates it numerically.
+
+### Tool-frame limits
+
+vegam's `ToolVelocity`, `ToolAcceleration` and `ToolJerk` take a kinematics
+callback that returns the tool's motion and limit it per axis. Their own
+callbacks give it in the world frame. The extension passes one that rotates
+it into the tool frame, `Rᵀv`, `Rᵀa`, `Rᵀj`, from the same Taylor-jet pass
+that gives the world motion. No new constraint class is needed. The arc
+welding demo caps only the speed along the seam this way, so the weave can
+move the torch across the seam freely.
 
 ## Why include `bindings/wasm.cpp`
 
@@ -134,5 +157,8 @@ cmake --build build/ext   # writes build/ext/wasm/vegam.{js,wasm}
   payload force against the TCP's acceleration) and the palletizing planner
   (torque and grip limits hold, fixed limits are slower, untuned limits
   overload the cups).
+- `node tests/welding-smoke.mjs`: tool-frame states against finite
+  differences, and the arc welding planner (the travel speed stays on target
+  with tool-frame limits and not without, arcs in order, no collisions).
 - `node tests/planner-smoke.mjs` and `node tests/dispensing-smoke.mjs`: the
   existing demos, unchanged.

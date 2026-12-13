@@ -222,6 +222,12 @@ class RobotModel {
     return frameMotion(m, m_pending);
   }
 
+  // Joint i: its origin in the previous body frame (fixed transforms before
+  // it included), unit axis, and whether it is revolute (else prismatic).
+  const Transform& jointOrigin(int i) const { return m_bodies.at(i).origin; }
+  const Vec3& jointAxis(int i) const { return m_bodies.at(i).axis; }
+  bool isRevolute(int i) const { return m_bodies.at(i).type == JointType::Revolute; }
+
   // Motion of a frame rigidly attached at X (child in parent) to a frame with motion m.
   static FrameMotion frameMotion(const FrameMotion& m, const Transform& X) {
     FrameMotion c;

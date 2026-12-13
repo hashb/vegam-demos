@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Arc welding · vegam demos</title>
+  <script src="../theme.js"></script>
+  <link rel="stylesheet" href="../theme.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 28'%3E%3Cpath fill='%231f5fbf' d='M0 3h8l6 13L23 3h9L14 27Z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/uplot@1.6.32/dist/uPlot.min.css">
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
+        "uplot": "https://cdn.jsdelivr.net/npm/uplot@1.6.32/dist/uPlot.esm.js"
+      }
+    }
+  </script>
+</head>
+<body data-mode="frame">
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-5m0-3v-.3"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3.5 5v5h5M4 10a8 8 0 1 1 1.5 7"/></symbol>
+    <symbol id="i-path" viewBox="0 0 24 24"><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="6" r="2.5"/><path d="M7.5 18H16a3 3 0 0 0 0-6H8a3 3 0 0 1 0-6h8.5"/></symbol>
+    <symbol id="i-cube" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7l9-5Zm0 20V12l9-5M3 7l9 5"/></symbol>
+    <symbol id="i-zoom" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5M10.5 8v5M8 10.5h5"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="m7 4 13 8-13 8Z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14M16 5v14"/></symbol>
+    <symbol id="i-frame" viewBox="0 0 24 24"><path d="M4 20 20 4M14 4h6v6"/><path d="M4 12v8h8"/></symbol>
+    <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 17a8 8 0 1 1 16 0"/><path d="m12 17 4-6"/></symbol>
+    <symbol id="i-joint" viewBox="0 0 24 24"><circle cx="7" cy="17" r="3"/><circle cx="17" cy="7" r="3"/><path d="m9 15 6-6"/></symbol>
+    <symbol id="i-color" viewBox="0 0 24 24"><path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11Z"/></symbol>
+  </svg>
+  <header>
+    <a class="brand" href="../" aria-label="vegam demos">vegam</a>
+    <h1>Arc welding</h1>
+    <button class="quiet" id="explain"><svg><use href="#i-info"/></svg>How it works</button>
+    <a class="quiet" href="https://hashb.github.io/vegam-topp3-dev/" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24"><path d="M12 6c-3-2-6-2-10-1v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1v14"/></svg>Docs
+    </a>
+    <a class="quiet" href="https://github.com/hashb/vegam-demos" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24"><path d="m7.5 6-6 6 6 6m9-12 6 6-6 6M14 4l-4 16"/></svg>Source
+    </a>
+    <button class="quiet" id="theme" aria-label="Change theme">
+      <svg viewBox="0 0 24 24" class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+      <svg viewBox="0 0 24 24" class="moon"><path d="M20.5 14a9 9 0 0 1-10.6-10.6A9 9 0 1 0 20.5 14Z"/></svg>
+    </button>
+  </header>
+  <main>
+    <section id="viewport" aria-label="FANUC M-20iA welding cell">
+      <canvas id="scene" aria-label="3D welding cell. Drag to orbit, scroll to zoom."></canvas>
+      <div class="scene-info">
+        <div class="eyebrow"><i class="dot"></i><span id="state">Starting</span></div>
+        <div id="status">Loading the cell…</div>
+        <div id="note"></div>
+      </div>
+      <div class="views">
+        <button id="orbit" title="Whole cell" aria-label="Whole cell"><svg><use href="#i-cube"/></svg></button>
+        <button id="closeup" title="Close-up of the workpiece" aria-label="Close-up of the workpiece"><svg><use href="#i-zoom"/></svg></button>
+        <span></span>
+        <label title="Show torch path"><input type="checkbox" id="show-path" checked aria-label="Show torch path"><svg><use href="#i-path"/></svg></label>
+        <label title="Color the bead by travel speed"><input type="checkbox" id="show-speed" checked aria-label="Color the bead by travel speed"><svg><use href="#i-color"/></svg></label>
+      </div>
+      <div class="bead-key" id="bead-key"><span>Slow</span><i></i><span>Fast</span><small>travel speed against the target, ±20%</small></div>
+    </section>
+    <div id="transport">
+      <button id="pause" title="Pause (space)" aria-label="Pause"><svg><use href="#i-pause"/></svg></button>
+      <select id="playback" aria-label="Playback speed" title="Playback speed">
+        <option value="1">1×</option><option value="2">2×</option><option value="4" selected>4×</option>
+        <option value="8">8×</option><option value="16">16×</option>
+      </select>
+      <div class="track" id="track"><div id="elapsed"></div></div>
+      <span class="clock"><b id="time">0.0</b> / <span id="duration">0.0</span> s</span>
+      <button id="restart" class="quiet" title="Weld a new part" aria-label="Weld a new part"><svg><use href="#i-reset"/></svg><span>New part</span></button>
+    </div>
+
+    <aside id="panel">
+      <section class="compare">
+        <h2>Travel speed limit</h2>
+        <div id="modes" role="group" aria-label="How the travel speed is limited">
+          <button data-mode="frame" aria-pressed="true"><svg><use href="#i-frame"/></svg>Torch frame<small>along the seam</small></button>
+          <button data-mode="norm" aria-pressed="false"><svg><use href="#i-gauge"/></svg>TCP speed<small>world frame</small></button>
+          <button data-mode="joint" aria-pressed="false"><svg><use href="#i-joint"/></svg>Joints only<small>slowed per seam</small></button>
+        </div>
+        <p id="insight"></p>
+        <table aria-label="Comparison of the three plans">
+          <thead><tr><th>Program</th><th class="m-frame">Frame</th><th class="m-norm">TCP</th><th class="m-joint">Joints</th></tr></thead>
+          <tbody>
+            <tr title="From the ready pose, every seam, back to the ready pose"><th>Cycle time</th><td id="cycle-frame">–</td><td id="cycle-norm">–</td><td id="cycle-joint">–</td></tr>
+            <tr title="Time with the arc on"><th>Arc on</th><td id="arc-frame">–</td><td id="arc-norm">–</td><td id="arc-joint">–</td></tr>
+            <tr title="Welded length where the speed along the seam is within 5% of the target"><th>Travel ±5%</th><td id="unif-frame">–</td><td id="unif-norm">–</td><td id="unif-joint">–</td></tr>
+            <tr title="Time to plan, in parallel workers"><th>Planned in</th><td id="ms-frame">–</td><td id="ms-norm">–</td><td id="ms-joint">–</td></tr>
+          </tbody>
+        </table>
+        <details id="arcs-box">
+          <summary>Arc on and off <small id="arc-count"></small></summary>
+          <p class="foot">From <code>trajectory.timeAtPathPosition</code>, to switch the welder.</p>
+          <table id="arcs" aria-label="Arc on and off times"><thead><tr><th>Seam</th><th>On</th><th>Off</th></tr></thead><tbody></tbody></table>
+        </details>
+      </section>
+
+      <form id="settings">
+        <h2>Weld<button type="reset" class="quiet"><svg><use href="#i-reset"/></svg>Reset</button></h2>
+        <label class="slider">Travel speed<input type="range" id="travel" min="6" max="20" step="1" value="12"><output></output></label>
+        <label class="switch">Weave<input type="checkbox" id="weave" checked></label>
+        <label class="slider">Amplitude<input type="range" id="amplitude" min="0.5" max="4" step="0.5" value="2"><output></output></label>
+        <label class="slider">Frequency<input type="range" id="frequency" min="0.5" max="4" step="0.5" value="1.5"><output></output></label>
+        <label class="select">Stitch, web seam
+          <select id="stitch"><option value="off">Continuous</option><option value="30/30">30 mm on, 30 off</option><option value="20/40">20 mm on, 40 off</option></select>
+        </label>
+        <details>
+          <summary>Torch limits</summary>
+          <label class="lim">Jerk on the seams<input type="number" id="jerk" aria-label="Torch jerk limit" value="5" step="1" min="1"> m/s³</label>
+          <label class="lim">Between stitches<input type="number" id="skip" aria-label="Speed between stitches" value="100" step="10" min="20"> mm/s</label>
+        </details>
+        <div class="foot" id="plan-info">FANUC M-20iA · TOPPRA3 · WebAssembly</div>
+      </form>
+    </aside>
+
+    <section id="plots" aria-label="Travel speed and limits">
+      <div class="plot-row">
+        <div>
+          <div class="plot-head"><h2>Travel speed <small>along the seam</small></h2>
+            <div class="legend"><span class="key" style="--key: var(--series)">Along the seam</span><span class="key faint" style="--key: var(--muted)">TCP speed</span><span class="key dash" style="--key: var(--limit)">Target</span></div>
+          </div>
+          <div id="plot-speed"></div>
+        </div>
+        <div>
+          <div class="plot-head"><h2>Limit use <small>on the seams</small></h2><div class="legend" id="limit-legend"></div></div>
+          <div id="plot-limits"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="method">
+    <div class="dialog-head"><h2>Steady travel, fast air moves</h2><button class="quiet close" aria-label="Close explanation"><svg><use href="#i-close"/></svg></button></div>
+    <p>A FANUC M-20iA welds five fillet seams on a steel bracket in one program. The torch holds its work and push angles along each seam. Between seams it lifts off and moves through the air as fast as the joints allow, without stopping at the seam ends. vegam times the whole program in one solve.</p>
+    <p>The bead depends on a steady speed along the seam. <b class="m-frame">Torch frame</b> caps only that speed. It is the x component of the torch velocity in a frame that runs along the seam. The weave on top can move as fast as it needs, so the speed along the seam stays at the target. This uses vegam's own tool velocity and jerk constraints with a new kinematics callback in the demo's C++ extension. It expresses the torch motion in the torch frame (R<sup>T</sup>v), so the seams can run in any direction.</p>
+    <p><b class="m-norm">TCP speed</b> caps the speed of the torch tip in the world frame. The weave's side-to-side motion uses up part of that cap, so the travel speed drops on every stroke.</p>
+    <p><b class="m-joint">Joints only</b> slows the joint speed limits on each seam until the seam takes as long as it would at the target speed. The travel speed then follows the joint motion.</p>
+    <p>The bead is modelled from the wire feed: a constant feed over a varying travel speed gives a varying cross-section. Robot kinematics and joint speeds are from ROS-Industrial. The accelerations, jerks and torch are illustrative.</p>
+  </dialog>
+  <script type="module" src="main.js"></script>
+</body>
+</html>
