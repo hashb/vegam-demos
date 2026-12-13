@@ -6,6 +6,11 @@
 //   carry:  pick -> lift (straight up) -> transfer -> lower (straight down) -> place
 //   return: place -> depart (straight up) -> transfer -> approach (straight down) -> pick
 //
+// The transfer is as low as it can be without a collision: the planner checks
+// the blended path of each move (the arm, the gripper and the case on it)
+// against the cell and the cases already on the pallet (collision.js), and
+// raises the transfer until nothing touches.
+//
 // The robot stops to place and to pick, so a cycle is two blended moves, each
 // one vegam solve: carrying the case, then returning empty. Three ways to
 // time the same paths:
@@ -23,13 +28,17 @@ import { ik, linearIk, tcpPose, translation, buildVegamChain, DOF } from '../bin
 import {
   LIMITS, GRIPPER, PICK_TOP, CASE, placements, robotChain, casePayload, MASS_RANGE,
 } from './cell.js';
+import { cellBoxes, caseBox, collision } from './collision.js';
 
 export const SAMPLE_DT = 0.004;
 export const DWELL = { pick: 0.2, place: 0.15 };  // s, vacuum on and off
 export const MODES = ['torque', 'fixed', 'max'];
 const OFF = 100;  // scale of a limit that is switched off on part of the path
 const DOWN = [0, 0, -1];
-const CLEARANCE = 0.06;  // m, case bottom over the stack while transferring
+const CLEARANCE = 0.06;  // m, lowest transfer: over the pick and the place
+const Z_STEP = 0.02;     // m, raise of the transfer while a move collides
+const Z_MAX = 1.4;       // m, highest transfer tried
+const CHECK_STEP = 0.004;  // path length (rad) between collision checks
 
 export const DEFAULT_SETTINGS = {
   mass: 6,              // kg, case
@@ -112,24 +121,79 @@ export function createPlanner({ vegam }) {
     return wps;
   }
 
-  // Waypoints and labels of the carry and return moves to `placement`.
-  function cycleGeometry(placement, qPick) {
-    const z = Math.max(PICK_TOP[2], placement.top[2]) + CLEARANCE;
-    const abovePick = [PICK_TOP[0], PICK_TOP[1], z];
-    const placeTop = placement.top;
-    const abovePlace = [placeTop[0], placeTop[1], z];
-    const lift = straight(PICK_TOP, abovePick, qPick);
-    const qAbovePlace = solveIk(abovePlace, placement.yaw, lift.at(-1));
-    if (!qAbovePlace) throw new Error('placement out of reach');
-    const across = transfer(lift.at(-1), qAbovePlace, z);
-    const lower = straight(abovePlace, placeTop, across.at(-1));
-    const carry = build([[lift, true], [across, false], [lower.slice(1), true]]);
+  // One move between two TCP points (top of a case, cup down) over a
+  // transfer at height z: straight up, across, straight down. It ends at
+  // `end.q`, or at the IK solution with the case's long side at `end.yaw`.
+  function overMove(from, to, q0, end, z) {
+    const above0 = [from[0], from[1], z], above1 = [to[0], to[1], z];
+    const up = straight(from, above0, q0);
+    const qEnd = end.q ?? solveIk(to, end.yaw, up.at(-1));
+    if (!qEnd) return null;
+    const down = straight(to, above1, qEnd).reverse();
+    const across = transfer(up.at(-1), down[0], z);
+    return build([[up, true], [across, false], [down.slice(1), true]]);
+  }
 
-    const depart = straight(placeTop, abovePlace, carry.waypoints.at(-1));
-    const back = transfer(depart.at(-1), lift.at(-1), z);
-    const approach = straight(abovePick, PICK_TOP, back.at(-1));
-    const ret = build([[depart, true], [back, false], [approach.slice(1), true]]);
+  // The first collision along the blended path of a move (as vegam will
+  // time it), or null. `holding`: the case is on the cups.
+  function pathCollision(move, holding, boxes, tolerance) {
+    const path = vegam.Path.blendedWaypoints(move.waypoints.flat(), DOF, tolerance);
+    try {
+      const [s0, s1] = Array.from(path.interval());
+      const n = Math.ceil((s1 - s0) / CHECK_STEP);
+      const S = Float64Array.from({ length: n + 1 }, (_, i) => s0 + (s1 - s0) * i / n);
+      const q = path.eval(S, 0);
+      for (let i = 0; i <= n; ++i) {
+        const c = collision(Array.from(q.subarray(i * DOF, (i + 1) * DOF)), holding, boxes);
+        if (c) return { ...c, s: S[i] };
+      }
+      return null;
+    } finally {
+      path.delete();
+    }
+  }
+
+  // The lowest transfer, from `z0` up in steps, whose move is collision-free.
+  function clearMove(from, to, end, q0, z0, holding, boxes, tolerance, what) {
+    let last = null;
+    for (let z = z0; z <= Z_MAX + 1e-9; z += Z_STEP) {
+      let move = null;
+      try { move = overMove(from, to, q0, end, z); } catch { /* out of reach */ }
+      if (!move) break;  // out of reach
+      last = pathCollision(move, holding, boxes, tolerance);
+      if (!last) return { ...move, z };
+    }
+    throw new Error(`no collision-free ${what}` + (last ? `: the ${last.robot} hits the ${last.obstacle}` : ''));
+  }
+
+  // Waypoints and labels of the carry and return moves to `placement`, with
+  // `stack` (the placements before it) on the pallet. The carry clears the
+  // stack with the case under the cups, the return only with the gripper.
+  function cycleGeometry(placement, qPick, stack, tolerance = DEFAULT_SETTINGS.tolerance) {
+    const z0 = Math.max(PICK_TOP[2], placement.top[2]) + CLEARANCE;
+    // The case rests on the pallet or on the layer below it.
+    const below = (p) => p.layer === placement.layer - 1;
+    const carryBoxes = [...cellBoxes(placement.layer === 0), ...stack.map((p) => caseBox(p, below(p)))];
+    const carry = clearMove(PICK_TOP, placement.top, { yaw: placement.yaw }, qPick, z0, true, carryBoxes,
+      tolerance, 'carry');
+    const retBoxes = [...cellBoxes(), ...stack.map((p) => caseBox(p)), caseBox(placement)];
+    const ret = clearMove(placement.top, PICK_TOP, { q: qPick }, carry.waypoints.at(-1), z0, false, retBoxes,
+      tolerance, 'return');
     return { carry, ret, placement };
+  }
+
+  // Geometry of a cycle, cached: it does not depend on the case mass or the limits.
+  const geometryCache = new Map();
+  function geometry(placement, s) {
+    const key = `${s.pattern}/${s.layers}/${placement.index}/${s.tolerance}`;
+    let g = geometryCache.get(key);
+    if (!g) {
+      const all = placements(s.pattern, s.layers);
+      g = cycleGeometry(placement, pickPose(), all.slice(0, placement.index), s.tolerance);
+      if (geometryCache.size > 200) geometryCache.clear();
+      geometryCache.set(key, g);
+    }
+    return g;
   }
 
   // Concatenate waypoint lists; label each segment linear (straight up or down) or not.
@@ -279,8 +343,7 @@ export function createPlanner({ vegam }) {
       const L = all.filter((p) => p.layer === layer);
       return [L[0], L.at(-1)];
     });
-    const qPick = pickPose();
-    const geoms = layerEnds.map((p) => cycleGeometry(p, qPick));
+    const geoms = layerEnds.map((p) => geometry(p, s));
     const worst = (k) => {
       let w = 0;
       for (const g of geoms) {
@@ -308,7 +371,7 @@ export function createPlanner({ vegam }) {
   // One full cycle to `placement` in one mode: both moves, sampled.
   function planCycle(placement, settings, mode, k = 1) {
     const s = { ...DEFAULT_SETTINGS, ...settings };
-    const geom = cycleGeometry(placement, pickPose());
+    const geom = geometry(placement, s);
     const carry = planMove(geom.carry, { mode, mass: s.mass, k, s });
     const ret = planMove(geom.ret, { mode, mass: 0, k, s });
     return { carry, ret, cycleTime: carry.duration + ret.duration + DWELL.pick + DWELL.place };
@@ -317,7 +380,7 @@ export function createPlanner({ vegam }) {
   // Cycle times of every placement (no samples), for the per-layer chart.
   function cycleTime(placement, settings, mode, k = 1, mass) {
     const s = { ...DEFAULT_SETTINGS, ...settings };
-    const geom = cycleGeometry(placement, pickPose());
+    const geom = geometry(placement, s);
     const a = planMove(geom.carry, { mode, mass: mass ?? s.mass, k, s, sample: false });
     const b = planMove(geom.ret, { mode, mass: 0, k, s, sample: false });
     return {
@@ -326,7 +389,7 @@ export function createPlanner({ vegam }) {
     };
   }
 
-  return { solveIk, cycleGeometry, planMove, planCycle, cycleTime, tuneFixed, pickPose, robotModel };
+  return { solveIk, cycleGeometry, geometry, pathCollision, planMove, planCycle, cycleTime, tuneFixed, pickPose, robotModel };
 }
 
 export { placements, CASE };

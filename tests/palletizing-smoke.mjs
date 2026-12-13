@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import createVegam from '../wasm/vegam/vegam.js';
 import { createPlanner, DEFAULT_SETTINGS } from '../palletizing/planner-core.js';
 import { placements, robotChain, casePayload, GRIPPER, PICK_TOP, MASS_RANGE } from '../palletizing/cell.js';
-import { tcpPose } from '../bin-picking/kinematics.js';
+import { tcpPose, DOF } from '../bin-picking/kinematics.js';
+import { cellBoxes, caseBox, collision } from '../palletizing/collision.js';
 
 const vegam = await createVegam();
 const planner = createPlanner({ vegam });
@@ -100,5 +101,44 @@ assert.ok(dropped > 0, 'the untuned limits overload the cups with heavy cases');
   const r = planner.planCycle(all[0], { ...s, mass: 7, friction: true, derating: true }, 'torque');
   assert.ok(r.carry.torquePeak <= 1.01 && r.ret.torquePeak <= 1.01, 'with friction and derating');
   console.log(`With friction and derating, 7 kg: ${r.cycleTime.toFixed(2)} s (without: ${plain.cycleTime.toFixed(2)} s)`);
+}
+// --- Collisions. ---
+{
+  // The checker: the case may rest on the belt, but not sit inside a case.
+  const qPick = planner.pickPose();
+  assert.equal(collision(qPick, true, cellBoxes()), null, 'the case on the belt');
+  const pl = all[6];  // first case of layer 2
+  const qPlace = planner.solveIk(pl.top, pl.yaw, qPick);
+  const below = all.filter((p) => p.layer === 0);
+  assert.equal(collision(qPlace, true, [...cellBoxes(), ...below.map((p) => caseBox(p, true))]), null, 'on the layer below');
+  assert.equal(collision(qPlace, true, [...cellBoxes(), caseBox(pl)])?.robot, 'case', 'in an occupied slot');
+  assert.equal(collision(qPlace, true, [...cellBoxes(), ...below.map((p) => caseBox(p))])?.robot, 'case',
+    'touching a box it does not rest on');
+  assert.equal(collision(qPlace, false, [...cellBoxes(), caseBox(pl)]), null, 'the cups on the case');
+
+  // Every cycle of both patterns, as planned (the timed trajectory, not only
+  // the path the planner checked), clears the cell and the stack.
+  const t1 = performance.now();
+  let checked = 0;
+  for (const pattern of ['column', 'interlock']) {
+    const ps = { ...s, pattern };
+    const list = placements(pattern, 4);
+    for (const p of list) {
+      const r = planner.planCycle(p, { ...ps, mass: 6 }, 'torque');
+      const stack = list.slice(0, p.index);
+      const moves = [
+        [r.carry, true, [...cellBoxes(p.layer === 0), ...stack.map((c) => caseBox(c, c.layer === p.layer - 1))]],
+        [r.ret, false, [...cellBoxes(), ...stack.map((c) => caseBox(c)), caseBox(p)]],
+      ];
+      for (const [move, holding, boxes] of moves) {
+        for (let i = 0; i < move.t.length; ++i) {
+          const c = collision(Array.from(move.q.subarray(i * DOF, (i + 1) * DOF)), holding, boxes);
+          assert.equal(c, null, `${pattern} case ${p.index + 1} at ${move.t[i].toFixed(3)} s: ${JSON.stringify(c)}`);
+          ++checked;
+        }
+      }
+    }
+  }
+  console.log(`Collisions: none in ${checked} samples of 48 cycles (${((performance.now() - t1) / 1000).toFixed(1)} s)`);
 }
 console.log('ok');

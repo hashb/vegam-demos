@@ -7,6 +7,7 @@ import { createPlots } from './plots.js';
 import { DEFAULT_SETTINGS, DWELL, MODES } from './planner-core.js';
 import { placements, CASE, PICK_TOP, CONVEYOR, GRIPPER, MASS_RANGE } from './cell.js';
 import { DOF } from '../bin-picking/kinematics.js';
+import { cellBoxes, caseBox, supportHeight, blockedSideways } from './collision.js';
 
 const $ = (id) => document.getElementById(id);
 const status = (msg, error = false) => {
@@ -153,6 +154,8 @@ async function main() {
   let queued = null;          // promise of the next cycle's profiles
   let t = 0;                  // time in the current cycle
   const placed = [], dropped = [];
+  const caseBoxes = [];       // boxes of the cases on the pallet and on the floor
+  let dropCount = 0;
   let held = null, incoming = null;
   const q = new Array(DOF).fill(0);
 
@@ -171,8 +174,9 @@ async function main() {
     mesh.matrixWorldNeedsUpdate = true;
   }
   function clearPallet() {
-    for (const m of [...placed, ...dropped.map((d) => d.mesh)]) { m.visible = false; casePool.push(m); }
-    placed.length = dropped.length = 0;
+    for (const m of [...placed, ...dropped.map((d) => d.mesh)]) { m.visible = false; m.scale.setScalar(1); casePool.push(m); }
+    placed.length = dropped.length = caseBoxes.length = 0;
+    dropCount = 0;
     if (held) { held.visible = false; casePool.push(held); held = null; }
     if (incoming) { incoming.visible = false; casePool.push(incoming); incoming = null; }
   }
@@ -380,7 +384,7 @@ async function main() {
     const dt = Math.min(0.1, (now - last) / 1000) * playback;
     last = now;
     if (!paused) advance(dt);
-    for (const d of dropped) fall(d, paused ? 0 : dt);
+    for (const d of [...dropped]) fall(d, paused ? 0 : dt);
     view.render();
     requestAnimationFrame(frame);
   }
@@ -414,11 +418,11 @@ async function main() {
       tcp = pose(profile.carry, profile.carry.duration);
       setState('Placing', p);
     } else if (t < tl.end) {
-      if (held) { placed.push(held); held = null; }
+      if (held) { placed.push(held); caseBoxes.push(caseBox(pallet[current.index])); held = null; }
       tcp = pose(profile.ret, t - tl.t3);
       setState('Returning', p);
     } else {
-      if (held) { placed.push(held); held = null; }
+      if (held) { placed.push(held); caseBoxes.push(caseBox(pallet[current.index])); held = null; }
       finishCycle();
       return;
     }
@@ -448,12 +452,15 @@ async function main() {
   function setState(label, p) {
     $('state').textContent = MODE_NAMES[current.mode];
     $('case-num').textContent = `Case ${p.index + 1} of ${pallet.length} · layer ${p.layer + 1}`;
-    const dropNote = dropped.length ? ` · ${dropped.length} dropped` : '';
+    const dropNote = dropCount ? ` · ${dropCount} dropped` : '';
     status(`${label} · ${settings.mass} kg${dropNote}`);
   }
 
-  // The case falls off the cups: ballistic, with the tool's velocity, to the
-  // floor (or the top of the stack under it).
+  // The case falls off the cups: ballistic, with the tool's velocity, until
+  // it lands on the floor or on a box of the cell (conveyor, pallet, cases).
+  // Running into the side of a box stops it moving sideways. A case that
+  // lands anywhere but the floor is cleared away after a moment (it shrinks
+  // away), so the robot and the next cases do not run into it.
   function release(move, tm) {
     const [i] = sampleAt(move, tm);
     const v = new THREE.Vector3(move.tool[12 * i + 3], move.tool[12 * i + 4], move.tool[12 * i + 5]);
@@ -465,19 +472,54 @@ async function main() {
     m.position.copy(pos);
     m.quaternion.copy(quat);
     dropped.push({ mesh: m, v, w: new THREE.Vector3((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6, 0), rest: false });
+    dropCount++;
     $('note').textContent = `The case fell at ${tm.toFixed(2)} s: a cup reached ${pct(Math.max(move.pull[i], move.shear[i]))} of its limit`;
   }
+  const fallBoxes = () => [...cellBoxes(), ...caseBoxes];
+  const R = new THREE.Matrix4();
+  // Half sizes of the case along the world axes, as it is turned now.
+  function halfSizes(mesh) {
+    R.makeRotationFromEuler(mesh.rotation);
+    const e = R.elements, h = CASE.size.map((v) => v / 2);
+    return [0, 1, 2].map((r) => Math.abs(e[r]) * h[0] + Math.abs(e[r + 4]) * h[1] + Math.abs(e[r + 8]) * h[2]);
+  }
   function fall(d, dt) {
-    if (d.rest || !dt) return;
+    if (!dt) return;
+    const p = d.mesh.position;
+    if (d.rest) {
+      if (!d.raised) return;
+      d.restTime += dt;
+      const k = Math.max(0, 1 - (d.restTime - 0.6) / 0.3);  // shrinks away
+      d.mesh.scale.setScalar(Math.max(1e-3, k));
+      if (k === 0) {
+        d.mesh.visible = false;
+        d.mesh.scale.setScalar(1);
+        casePool.push(d.mesh);
+        dropped.splice(dropped.indexOf(d), 1);
+      }
+      return;
+    }
+    const boxes = fallBoxes();
+    let [hx, hy, hz] = halfSizes(d.mesh);
+    // Sideways, unless a box is in the way at this height.
+    const x = p.x + d.v.x * dt, y = p.y + d.v.y * dt;
+    if (blockedSideways(boxes, x, y, hx, hy, p.z - hz + 0.005, p.z + hz)) d.v.x = d.v.y = 0;
+    else { p.x = x; p.y = y; }
+    // Down, onto whatever is under it.
+    const support = supportHeight(boxes, p.x, p.y, hx, hy, p.z - hz + 0.005);
     d.v.z -= 9.81 * dt;
-    d.mesh.position.addScaledVector(d.v, dt);
+    p.z += d.v.z * dt;
     d.mesh.rotation.x += d.w.x * dt;
     d.mesh.rotation.y += d.w.y * dt;
-    const floor = CASE.size[1] / 2;
-    if (d.mesh.position.z <= floor) {
-      d.mesh.position.z = floor;
+    [hx, hy, hz] = halfSizes(d.mesh);
+    if (p.z - hz <= support) {
       d.mesh.rotation.set(Math.PI / 2 * Math.round(d.mesh.rotation.x / (Math.PI / 2)), Math.PI / 2 * Math.round(d.mesh.rotation.y / (Math.PI / 2)), d.mesh.rotation.z);
+      [hx, hy, hz] = halfSizes(d.mesh);
+      p.z = support + hz;
       d.rest = true;
+      d.raised = support > 0;
+      d.restTime = 0;
+      if (!d.raised) caseBoxes.push({ name: 'dropped case', min: [p.x - hx, p.y - hy, 0], max: [p.x + hx, p.y + hy, 2 * hz] });
     }
   }
 
@@ -487,7 +529,7 @@ async function main() {
     if (index >= pallet.length) {
       // Full pallet: show it a moment, then start a new one.
       holdUntil = performance.now() + 2000;
-      status(`Pallet done · ${placed.length} cases${dropped.length ? `, ${dropped.length} dropped` : ''}`);
+      status(`Pallet done · ${placed.length} cases${dropCount ? `, ${dropCount} dropped` : ''}`);
     }
   }
 

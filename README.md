@@ -166,7 +166,12 @@ paths:
 
 A cycle is two moves, each one blended vegam solve. The carry move lifts
 straight up, transfers and lowers straight down to the placement. The return
-move comes back empty. The robot stops to place and to pick, so the payload
+move comes back empty. The transfer is as low as it can be without a
+collision: [`palletizing/collision.js`](palletizing/collision.js) models the
+arm as capsules and the gripper and case as boxes, and the planner checks the
+blended path of each move against the conveyor, the pallet and the cases
+already stacked, raising the transfer until nothing touches. The case keeps
+2 cm over the boxes under it and may only touch what it rests on. The robot stops to place and to pick, so the payload
 changes between moves, not within one. The torque plot normalizes each joint
 by its rated torque and highlights the binding joint. The grip plot shows the
 most loaded cup's pull and shear. The panel shows cases per minute for the
@@ -199,8 +204,9 @@ alignment, speed, timing, volume, joint travel and profile switching.
 `node tests/dynamics.mjs` checks the extension's inverse dynamics against
 Pinocchio and plans with joint torque limits.
 
-`node tests/palletizing-smoke.mjs` checks the suction grip constraint and
-that the palletizing plans stay within their torque and cup limits.
+`node tests/palletizing-smoke.mjs` checks the suction grip constraint, that
+the palletizing plans stay within their torque and cup limits, and that every
+cycle of both patterns clears the cell and the stack.
 
 Run `python3 -m http.server` from the repository root and open
 [the local demos](http://localhost:8000/).
