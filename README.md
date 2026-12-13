@@ -178,13 +178,29 @@ or scrub the timeline to see how the compliance ellipsoid changes.
 
 </td>
 </tr>
+<tr>
+<td width="42%" valign="top"><a href="https://hashb.github.io/vegam-demos/spray-painting/"><img src="docs/previews/spray-painting.webp" alt="UR5 spraying a vertical panel"></a></td>
+<td valign="top">
+
+### Spray painting
+
+[Coat a cabinet panel](https://hashb.github.io/vegam-demos/spray-painting/) with
+a UR5. Compare joint limits alone with a tool-frame speed limit across the
+panel and a nozzle jerk limit through the turns. The valve opens and closes
+at the planned times when the nozzle crosses the panel edges.
+
+Change the pass spacing, spray speed, and corner tolerance. A Gaussian spray
+model estimates the coating thickness and shows where it meets the target.
+
+</td>
+</tr>
 </table>
 
 ## Layout
 
 - `adhesive-dispensing/`, `bin-picking/`, `palletizing/`, `arc-welding/`,
-  `inspection/`, `machine-tending/`, `lab-transport/`, `robot-milling/`: the demos. The planners
-  run in web workers and in Node.js.
+  `inspection/`, `machine-tending/`, `lab-transport/`, `robot-milling/`,
+  `spray-painting/`: the demos. The planners run in web workers and in Node.js.
 - `ext/`: C++ extensions built into the vegam module without changing vegam
   (dynamics, torque limits, suction grip, tool-frame limits, image-space
   velocity, tray friction, tool deflection). See [`ext/README.md`](ext/README.md).
