@@ -1,0 +1,67 @@
+// Appended to vegam.js (emcc --post-js): JavaScript signatures for the
+// extension in module.cpp. Embind cannot add methods to a class registered
+// elsewhere or take optional arguments, so the extension registers free
+// functions and underscored methods, and this adds the methods users call:
+//
+//   const model = vegam.RobotModel.fromChain(UR5.chain);
+//   model.setPayload(8, [0, 0, 0.1]);
+//   limits.jointTorque(model, [150, 150, 150, 28, 28, 28]);
+//
+// It runs inside the module factory, before createVegam() returns: right
+// away when the runtime is already up (current Emscripten runs it before the
+// post-js code), otherwise after it starts.
+const installVegamExt = () => {
+  const M = Module;
+  const opt = (v) => (v === undefined ? null : v);
+
+  const R = M.RobotModel.prototype;
+  // URDF joint origin (xyz, rpy), axis, and the <inertial> of the child link:
+  // { mass, xyz, rpy, inertia: [ixx, ixy, ixz, iyy, iyz, izz] }.
+  R.addFixed = function (xyz, rpy, inertial) {
+    this._addJoint(0, opt(xyz), opt(rpy), null, opt(inertial));
+    return this;
+  };
+  R.addRevolute = function (xyz, rpy, axis, inertial) {
+    this._addJoint(1, opt(xyz), opt(rpy), axis, opt(inertial));
+    return this;
+  };
+  R.addPrismatic = function (xyz, rpy, axis, inertial) {
+    this._addJoint(2, opt(xyz), opt(rpy), axis, opt(inertial));
+    return this;
+  };
+  // Payload on the tool frame: mass, centre of mass (tool frame) and inertia
+  // about the centre of mass (6 values ixx ixy ixz iyy iyz izz, or 3 for a
+  // diagonal; a point mass if omitted).
+  R.setPayload = function (mass, com, inertia) {
+    this._setPayload(mass, opt(com), opt(inertia));
+    return this;
+  };
+  // From an array of joints { type, xyz, rpy, axis, inertial }; `type` is
+  // 'fixed', 'revolute' or 'prismatic' (default: revolute with an axis, fixed without).
+  M.RobotModel.fromChain = function (chain) {
+    const model = new M.RobotModel();
+    for (const j of chain) {
+      const type = j.type || (j.axis ? 'revolute' : 'fixed');
+      const code = { fixed: 0, revolute: 1, prismatic: 2 }[type];
+      if (code === undefined) throw new Error(`unknown joint type ${type}`);
+      model._addJoint(code, opt(j.xyz), opt(j.rpy), code ? j.axis : null, opt(j.inertial));
+    }
+    return model;
+  };
+
+  const C = M.Constraints.prototype;
+  // Joint torque limits with RNEA inverse dynamics of `model` (copied, with
+  // its current payload). `limit`: one value per joint (symmetric) or
+  // [lower, upper]. `options`: { fs, fv, torqueSpeedSlope } (Coulomb and
+  // viscous friction, motor derating), each a number or one per joint.
+  // `scale`: { s, v }, a piecewise-linear factor on the limits along the path.
+  C.jointTorque = function (model, limit, options, scale) {
+    M.ext_jointTorque(this, model, limit, opt(options), opt(scale));
+  };
+  // Limits on d(tau)/dt (third order, selects TOPPRA3). `options`: { fv }.
+  C.jointTorqueRate = function (model, limit, options, scale) {
+    M.ext_jointTorqueRate(this, model, limit, opt(options), opt(scale));
+  };
+};
+if (Module.RobotModel) installVegamExt();
+else addOnPostRun(installVegamExt);

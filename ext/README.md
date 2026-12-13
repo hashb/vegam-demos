@@ -1,0 +1,112 @@
+# vegam extensions for the demos
+
+This directory shows how to extend [vegam](https://github.com/hashb/vegam-topp3-dev)
+without changing it. It builds the `wasm/vegam/vegam.{js,wasm}` module used
+by every demo from:
+
+- vegam at the revision pinned in [`CMakeLists.txt`](CMakeLists.txt)
+  (`VEGAM_REVISION`), as a library;
+- vegam's own `bindings/wasm.cpp`, unchanged, so the JavaScript API documented
+  in vegam's `docs/wasm.md` (`Path`, `Constraints`, `SerialChain`, `plan`)
+  stays the same;
+- the extensions here, which use only vegam's public C++ API: built-in
+  constraints with callbacks (`constraint::JointTorque`,
+  `constraint::JointTorqueRate`) and, for new constraints,
+  `vegam::LinearConstraint` subclasses.
+
+| File | Contents |
+|---|---|
+| [`robot_model.hpp`](robot_model.hpp) | `RobotModel`: URDF joints and link inertials, fixed links lumped into their parent, a payload on the tool frame, recursive Newton-Euler inverse dynamics, mass matrix, tool pose. Plain C++ and Eigen. |
+| [`module.cpp`](module.cpp) | The module: includes vegam's `bindings/wasm.cpp`, then a second `EMSCRIPTEN_BINDINGS(vegam_ext)` block. |
+| [`shim.js`](shim.js) | Appended to `vegam.js` (`--post-js`): JavaScript methods with optional arguments, and the constraint methods on `Constraints.prototype`. |
+| [`robots/ur5.js`](robots/ur5.js) | UR5 chain with approximate ROS-Industrial inertials, and its rated joint torques. |
+
+## JavaScript API
+
+The module adds to vegam's API. Arrays are numbers or `Float64Array`s, and
+samples are flattened as in vegam (sample `i`, joint `j` at `[i * dof + j]`).
+
+```js
+import createVegam from '../wasm/vegam/vegam.js';
+import { UR5_CHAIN, UR5_TORQUE_LIMITS } from '../ext/robots/ur5.js';
+const vegam = await createVegam();
+
+// A robot from URDF data: one entry per joint, with the <inertial> of its
+// child link. Fixed joints are lumped into the previous body.
+const model = vegam.RobotModel.fromChain(UR5_CHAIN);
+// or: new vegam.RobotModel().addRevolute(xyz, rpy, axis, { mass, xyz, rpy, inertia }) ...
+//     .addFixed(xyz, rpy, inertial)
+
+model.setPayload(8, [0, 0, 0.15], [0.05, 0.05, 0.03]);  // kg, COM and inertia in the tool frame
+model.setGravity([0, 0, -9.81]);                        // the default
+
+const tau = model.inverseDynamics(q, qd, qdd);  // one or many samples
+const M = model.massMatrix(q);                  // dof x dof, row-major
+const T = model.toolPose(q);                    // 4x4 column-major
+
+// Joint torque limits, symmetric or [lower, upper], with optional Coulomb and
+// viscous friction and torque-speed derating, and a scale along the path.
+limits.jointTorque(model, UR5_TORQUE_LIMITS);
+limits.jointTorque(model, [lower, upper], { fs, fv, torqueSpeedSlope }, { s: [...], v: [...] });
+// d(tau)/dt limits (third order, selects TOPPRA3).
+limits.jointTorqueRate(model, rateLimits, { fv }, scale);
+```
+
+The tool frame is the frame after the last joint of the chain (for
+`UR5_CHAIN`, `tool0`, with z out of the flange). A constraint keeps a copy of
+the model as it was when it was added, so a later `setPayload` does not change
+it. To switch payloads along a path (empty, then carrying), add one torque
+constraint per payload and turn each off where it does not apply with its
+`scale` (a large factor).
+
+The extension uses vegam's `constraint::JointTorque` with the RNEA as its
+`inv_dyn` callback, so friction, derating, limit checks and the solvers are
+vegam's own. `jointTorqueRate` passes the same RNEA to
+`constraint::JointTorqueRate`, which differentiates it numerically.
+
+## Why include `bindings/wasm.cpp`
+
+vegam's bindings keep their helpers (`ConstraintsJS`, `toVector`,
+`piecewiseLinear`, the error wrapper) in an anonymous namespace, and embind
+registers a class once. Two ways to add constraints to vegam's `Constraints`:
+
+1. **Include it** (this directory): `module.cpp` compiles `bindings/wasm.cpp`
+   as part of its own translation unit, so it can name `ConstraintsJS` and push
+   to its public `items`. The extension registers free functions that take a
+   `Constraints`, and `shim.js` adds them as methods on
+   `Constraints.prototype`. About 300 lines, and the existing API is the
+   very same code as vegam's own build.
+2. **A separate binding layer**: copy or rewrite vegam's bindings in `ext/`.
+   No reliance on internals, but the demos would carry a fork of the
+   bindings that has to follow vegam's changes by hand.
+
+Option 1 relies on `ConstraintsJS::items` and the helper names, which are not
+a public interface. That is why vegam is pinned to one revision: moving the
+pin is a deliberate change, checked by the tests below.
+
+## Build
+
+```bash
+source /path/to/emsdk/emsdk_env.sh   # Emscripten 7.0.5
+scripts/build-wasm.sh                # fetches vegam at VEGAM_REVISION from GitHub
+scripts/build-wasm.sh ~/vegam        # or exports that revision from a local checkout
+VAMP=0 scripts/build-wasm.sh ~/vegam # vegam only
+```
+
+Then record the revisions in [`wasm/README.md`](../wasm/README.md). By hand:
+
+```bash
+emcmake cmake -S ext -B build/ext -DEigen3_DIR=<eigen>/share/eigen3/cmake \
+  [-DFETCHCONTENT_SOURCE_DIR_VEGAM=<vegam source at VEGAM_REVISION>]
+cmake --build build/ext   # writes build/ext/wasm/vegam.{js,wasm}
+```
+
+## Tests
+
+- `node tests/dynamics.mjs`: RNEA, payload, mass matrix and tool pose against
+  Pinocchio for vegam's UR5e URDF (fixtures in `tests/fixtures/`, regenerated
+  with `python tests/fixtures/make_dynamics_fixtures.py`), sanity checks on the
+  UR5 model, and torque-limited plans (sampled torques stay within limits; a
+  heavier payload takes longer).
+- `node tests/planner-smoke.mjs` and `node tests/dispensing-smoke.mjs`: the
+  existing demos, unchanged.

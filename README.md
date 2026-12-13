@@ -139,6 +139,8 @@ ES modules with no build step.
 
 - `adhesive-dispensing/` uses a web worker for the KUKA joint paths and both timing profiles.
 - `bin-picking/`: the demo (`planner-core.js` runs in a worker and in Node.js).
+- `ext/`: C++ extensions of vegam (RNEA dynamics, joint torque limits) built
+  into the vegam module, against an unchanged vegam; see [`ext/README.md`](ext/README.md).
 - `wasm/`: prebuilt vegam and VAMP modules; see [`wasm/README.md`](wasm/README.md).
 - `assets/`: GLB meshes of the robots, workpieces and items.
 - `scripts/`: rebuild the WebAssembly modules and convert the meshes.
@@ -148,6 +150,9 @@ tool axis and checks mode switching across release in Node.js.
 
 `node tests/dispensing-smoke.mjs` checks the preset and custom paths, tool
 alignment, speed, timing, volume, joint travel and profile switching.
+
+`node tests/dynamics.mjs` checks the extension's inverse dynamics against
+Pinocchio and plans with joint torque limits.
 
 Run `python3 -m http.server` from the repository root and open
 [the local demos](http://localhost:8000/).
