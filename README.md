@@ -1,11 +1,50 @@
 # vegam demos
 
-**[Open the demos](https://hashb.github.io/vegam-demos/)** · [Random bin picking](https://hashb.github.io/vegam-demos/bin-picking/)
+**[Open the demos](https://hashb.github.io/vegam-demos/)** · [Windshield bonding](https://hashb.github.io/vegam-demos/adhesive-dispensing/) · [Gearbox sealing](https://hashb.github.io/vegam-demos/adhesive-dispensing/#gearbox) · [Random bin picking](https://hashb.github.io/vegam-demos/bin-picking/)
 
 Interactive browser demos of [vegam](https://github.com/hashb/vegam-topp3-dev),
 a fast, jerk-limited time-optimal path parametrization library, compiled to
 WebAssembly. Live at **https://hashb.github.io/vegam-demos/** (GitHub Pages,
 served from `main`).
+
+## Adhesive dispensing
+
+![KUKA dispensing on a curved windshield](docs/adhesive-dispensing.png)
+
+[`adhesive-dispensing/`](adhesive-dispensing/) shows a KUKA KR 210 L150
+following a 2010 Toyota Yaris windshield or sealing the cover flange of
+an open reduction gearbox. Try **Draw custom pattern** on the glass. Drag
+to sketch or tap to connect points, then choose **Plan & run**. The demo
+samples and smooths the stroke, maps it onto the curved surface and solves
+inverse kinematics. The nozzle follows the surface normal at a 12 mm gap.
+No robot poses need to be taught by hand.
+
+The [gearbox](https://hashb.github.io/vegam-demos/adhesive-dispensing/#gearbox) opens in close-up. Choose **Cover seal** or **Inner seal**
+to trace one complete loop inside the bolt holes at a 4 mm nozzle gap.
+The cube button shows the whole cell at the same scale as the glass.
+
+![Cover seal on the open gearbox](docs/gearbox.png)
+
+vegam times the same six-axis joint spline twice with TOPPRA3. Both runs
+limit joint velocity, acceleration and jerk. **Tool-space constraints** also
+cap nozzle speed, acceleration (1.8 m/s²) and jerk (18 m/s³). The faster
+profile is slowed uniformly to match cycle times, so both passes use the
+same adhesive volume. Drag on the speed chart and switch profiles to
+inspect the same spot. The top view hides the arm to reveal the whole bead.
+
+The simulated pump runs at the selected target speed multiplied by the target
+bead area (40 mm² on the glass or 8 mm² on the gearbox).
+In each roughly 5 mm section, deposited volume divided by surface distance
+estimates the bead cross-section. The score is the fraction of path length
+within ±10% of the target, including starts and stops. A speed cap cannot
+guarantee constant speed through tight turns. Try raising the target on
+the windshield perimeter to see where extra material builds up.
+
+The robot uses ROS-Industrial link meshes, transforms, joint travel and
+speed limits. The fixtures, applicator, acceleration and jerk limits are
+illustrative. Bead width is enlarged and clipped for visibility. The model
+does not simulate adhesive spreading, overlaps, valve transients or collision
+clearance. The demo runs entirely in the browser.
 
 ## Random bin picking
 
@@ -98,19 +137,31 @@ ES modules with no build step.
 
 ## Layout
 
+- `adhesive-dispensing/` uses a web worker for the KUKA joint paths and both timing profiles.
 - `bin-picking/`: the demo (`planner-core.js` runs in a worker and in Node.js).
 - `wasm/`: prebuilt vegam and VAMP modules; see [`wasm/README.md`](wasm/README.md).
-- `assets/`: GLB meshes of the UR5 and the items.
+- `assets/`: GLB meshes of the robots, workpieces and items.
 - `scripts/`: rebuild the WebAssembly modules and convert the meshes.
 
 `node tests/planner-smoke.mjs` exercises both solvers, verifies the downward
 tool axis and checks mode switching across release in Node.js.
 
+`node tests/dispensing-smoke.mjs` checks the preset and custom paths, tool
+alignment, speed, timing, volume, joint travel and profile switching.
+
 Run `python3 -m http.server` from the repository root and open
-[the local demo](http://localhost:8000/bin-picking/).
+[the local demos](http://localhost:8000/).
 
 ## Credits and licenses
 
+- Windshield from the National Crash Analysis Center at George Washington
+  University via [NHTSA](https://www.nhtsa.gov/crash-simulation-vehicle-models).
+  Gearbox CAD assembly built with [bd_warehouse](https://github.com/gumyr/bd_warehouse)
+  components, inspired by the [Universal Robots dispensing example](https://www.universal-robots.com/industries/automotive-manufacturing/glue-adhesive-application/).
+  See [workpiece scale, provenance and conversion](assets/workpieces/README.md).
+- KUKA KR 210 L150 meshes and kinematics from
+  [ROS-Industrial kuka_kr210_support](https://github.com/ros-industrial/kuka_experimental/tree/8d9292b04a22628b1b78d989e2ddd3abb913bf92/kuka_kr210_support).
+  See [asset provenance and conversion notes](assets/kr210l150/README.md).
 - Item models: [YCB Object and Model Set](https://www.ycbbenchmarks.com/)
   (Calli et al.), Google 16k textured scans, CC BY 4.0, simplified and
   re-textured at 512 px.

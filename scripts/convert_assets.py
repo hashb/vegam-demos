@@ -1,6 +1,7 @@
 """Convert the source meshes to the GLB files in assets/.
 
-    pip install trimesh pillow pycollada
+    pip install trimesh pillow pycollada scipy
+    python scripts/convert_assets.py kr210l150 <dae dir> assets/kr210l150
     python scripts/convert_assets.py ycb <ycb dir> <out dir>     # <ycb dir>/<object>/google_16k/textured.obj
     python scripts/convert_assets.py ur5 <dae dir> <out dir>     # VAMP resources/ur5/meshes/ur5/visual
     npx gltfpack@1.3.0 -i <out>/<name>.glb -o assets/ycb/<name>.glb -si 0.12 -noq   # YCB: ~2k triangles
@@ -34,5 +35,39 @@ def ur5(src, out):
             print(f)
 
 
+def kr210l150(src, out):
+    """Combine same-color DAE primitives and bake the URDF visual origins."""
+    import math
+    from collections import defaultdict
+
+    for name in ["base_link"] + [f"link_{j}" for j in range(1, 7)]:
+        dae = trimesh.load_scene(os.path.join(src, name + ".dae"))
+        dae.apply_scale(0.0254)  # SketchUp files use inches
+        if name not in ("link_1", "link_6"):
+            dae.apply_transform(trimesh.transformations.rotation_matrix(-math.pi/2, [1, 0, 0]))
+        colors = defaultdict(list)
+        for part in dae.dump():
+            rgba = tuple(part.visual.material.main_color)
+            part.visual = trimesh.visual.ColorVisuals()
+            colors[rgba].append(part)
+        result = trimesh.Scene()
+        for rgba, parts in colors.items():
+            mesh = trimesh.util.concatenate(parts)
+            mesh.merge_vertices(merge_norm=True)
+            mesh.update_faces(mesh.unique_faces() & mesh.nondegenerate_faces())
+            mesh.remove_unreferenced_vertices()
+            if mesh.volume < 0:
+                mesh.invert()
+            mesh = trimesh.graph.smooth_shade(mesh, angle=math.radians(32), facet_minarea=None)
+            # SketchUp diffuse colors are sRGB. glTF base color factors are linear.
+            rgba = [float(c / 255) ** 2.2 for c in rgba]
+            mat = trimesh.visual.material.PBRMaterial(
+                baseColorFactor=rgba, doubleSided=True, metallicFactor=0.26, roughnessFactor=0.37)
+            mesh.visual = trimesh.visual.TextureVisuals(material=mat)
+            result.add_geometry(mesh)
+        result.export(os.path.join(out, name + ".glb"), include_normals=True)
+        print(name, result.bounds)
+
+
 if __name__ == "__main__":
-    {"ycb": ycb, "ur5": ur5}[sys.argv[1]](sys.argv[2], sys.argv[3])
+    {"kr210l150": kr210l150, "ycb": ycb, "ur5": ur5}[sys.argv[1]](sys.argv[2], sys.argv[3])

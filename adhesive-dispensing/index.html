@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Adhesive dispensing · vegam demos</title>
+  <script src="../theme.js"></script>
+  <link rel="stylesheet" href="../theme.css">
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 28'%3E%3Cpath fill='%231f5fbf' d='M0 3h8l6 13L23 3h9L14 27Z'/%3E%3C/svg%3E">
+  <script type="importmap">
+    {"imports":{
+      "three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js",
+      "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+    }}
+  </script>
+</head>
+<body>
+  <header>
+    <a class="brand" href="../">vegam</a>
+    <h1>Adhesive dispensing</h1>
+    <button id="explain" aria-label="How it works"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></svg><span>How it works</span></button>
+    <a class="docs" href="https://hashb.github.io/vegam-topp3-dev/" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24"><path d="M12 6c-3-2-6-2-10-1v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1v14"/></svg>Docs
+    </a>
+    <button id="theme" aria-label="Change theme">
+      <svg viewBox="0 0 24 24" class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+      <svg viewBox="0 0 24 24" class="moon"><path d="M20.5 14a9 9 0 0 1-10.6-10.6A9 9 0 1 0 20.5 14Z"/></svg>
+    </button>
+  </header>
+  <main>
+    <section id="work" aria-label="Dispensing simulation">
+      <div id="viewport">
+        <canvas id="scene" aria-label="Industrial arm dispensing on an automotive part. Drag to orbit and scroll to zoom."></canvas>
+        <div class="info">
+          <div class="state"><i></i><span id="state">Planning…</span></div>
+          <h2>KUKA KR 210 L150</h2>
+          <span id="summary"></span>
+        </div>
+        <div class="views" role="group" aria-label="Camera">
+          <button data-view="cell" aria-pressed="true" title="Reset cell view" aria-label="Reset cell view"><svg viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7l9-5Zm0 20V12l9-5M3 7l9 5"/></svg></button>
+          <button data-view="detail" aria-pressed="false" title="Zoom to part" aria-label="Zoom to part"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/><circle cx="12" cy="12" r="3"/></svg></button>
+          <button data-view="top" aria-pressed="false" title="Top view, hide arm" aria-label="Top view, hide arm"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M7 10h10v4H7Z"/></svg></button>
+        </div>
+        <div class="key"><i></i><span id="material">Adhesive</span><i></i>Planned path</div>
+        <div class="telemetry"><span id="tilt"></span><span id="area"></span></div>
+        <p id="error" role="alert" hidden></p>
+      </div>
+      <div class="transport">
+        <button id="play" aria-label="Pause" title="Pause (space)">
+          <svg viewBox="0 0 24 24"><path id="playIcon" d="M7 5h3v14H7zm7 0h3v14h-3z"/></svg>
+        </button>
+        <button id="restart" aria-label="Restart" title="Restart"><svg viewBox="0 0 24 24"><path d="M3 5v6h6m-6 0a9 9 0 1 1 2 7"/></svg></button>
+        <input id="seek" type="range" min="0" max="1" step=".0001" value="0" aria-label="Elapsed time">
+        <span><b id="elapsed">0.00</b> / <span id="duration">–</span> s</span>
+        <select id="rate" aria-label="Playback speed">
+          <option value=".25">0.25×</option><option value=".5">0.5×</option>
+          <option value="1" selected>1×</option><option value="2">2×</option>
+        </select>
+      </div>
+    </section>
+    <aside>
+      <section>
+        <h2>Workpiece</h2>
+        <div class="presets">
+          <button data-part="glass" aria-pressed="true">
+            <svg viewBox="0 0 60 36"><path d="M10 9Q30 1 50 9L57 30Q30 24 3 30Z"/><path d="m19 18 6-6m-1 9 8-8"/></svg>Windshield
+          </button>
+          <button data-part="gearbox" aria-pressed="false">
+            <svg viewBox="0 0 60 36"><path d="M20 4L49 10A8 8 0 0 1 49 26L20 32A14 14 0 1 1 20 4Z"/><circle cx="18" cy="18" r="10"/><circle cx="35" cy="18" r="5"/><circle cx="47" cy="18" r="3"/></svg>Gearbox
+          </button>
+        </div>
+        <p id="dimensions"></p>
+        <div class="row pattern"><label for="pattern">Pattern</label><select id="pattern"></select></div>
+        <button aria-pressed="false" id="custom">
+          <svg viewBox="0 0 24 24"><path d="m4 16-1 5 5-1L21 7l-4-4Zm10-10 4 4M12 21h9"/></svg>
+          <span>Draw custom pattern</span>
+        </button>
+        <p id="hint">Draw once and vegam times the path. No point-by-point robot teaching.</p>
+      </section>
+      <section>
+        <div class="row">
+          <h2 id="limitLabel">Tool-space constraints</h2>
+          <button id="limits" role="switch" aria-checked="true" aria-labelledby="limitLabel"></button>
+        </div>
+        <p id="explanation">vegam limits nozzle speed, acceleration and jerk to keep the bead even through turns.</p>
+        <div class="row setting"><label for="target">Target nozzle speed</label><output for="target" id="value">300 mm/s</output></div>
+        <input id="target" type="range" min="150" max="450" step="10" value="300">
+        <div class="row muted"><span>Fixed flow per run</span><span id="flow">12.0 mL/s</span></div>
+      </section>
+      <section>
+        <h2>Bead uniformity</h2>
+        <p>Share of the path within ±10% of the target bead area of <span id="areaTarget">40</span> mm².</p>
+        <div class="comparison" id="tool">
+          <div class="row"><span>Tool + joint limits</span><strong>–</strong></div>
+          <svg viewBox="0 0 600 44" preserveAspectRatio="none" aria-hidden="true"><path/></svg>
+        </div>
+        <div class="comparison" id="joint">
+          <div class="row"><span>Joint limits only</span><strong>–</strong></div>
+          <svg viewBox="0 0 600 44" preserveAspectRatio="none" aria-hidden="true"><path/></svg>
+        </div>
+        <p class="note">Same path, cycle time and adhesive volume. Slower motion leaves a thicker bead.</p>
+      </section>
+    </aside>
+    <section class="plot">
+      <div class="row">
+        <h2>Nozzle speed <span id="speed"></span></h2>
+        <div class="legend"><span>Tool + joint limits</span><span>Joint limits only</span></div>
+      </div>
+      <div id="graph"><canvas id="chart" aria-label="Nozzle speeds over distance. Drag to scrub the motion."></canvas><i id="cursor"></i></div>
+    </section>
+  </main>
+  <dialog id="editor" aria-labelledby="editorTitle">
+    <h2 id="editorTitle">Draw a custom pattern</h2>
+    <p>Drag or tap to connect points. The demo smooths the stroke and maps it onto the <span id="drawingPart"></span>.</p>
+    <svg id="pad" viewBox="-700 -480 1400 960" aria-label="Draw on the part">
+      <defs><pattern id="grid" width="100" height="100" patternUnits="userSpaceOnUse"><path d="M0 100V0h100"/></pattern></defs>
+      <rect x="-900" y="-580" width="1800" height="1160" fill="url(#grid)"/>
+      <polygon id="outline" stroke-dasharray="14 12"/>
+      <polyline/><circle r="15" visibility="hidden"/>
+    </svg>
+    <p id="feedback" role="alert"></p>
+    <div class="actions"><button id="undo">Undo</button><button id="clear">Clear</button>
+      <button id="cancel">Cancel</button><button id="apply" class="primary">Plan &amp; run</button>
+    </div>
+  </dialog>
+  <dialog id="about" aria-labelledby="aboutTitle">
+    <h2 id="aboutTitle">How it works</h2>
+    <h3>From a sketch to six joint angles</h3>
+    <p>Draw one continuous line or pick a preset. The demo smooths and samples the line, solves inverse kinematics and fits a joint spline. The nozzle follows the local surface normal at a 12 mm standoff over the curved glass or 4 mm over the gearbox flange. No individual robot poses need to be taught.</p>
+    <p>The KUKA KR 210 L150 meshes, joint origins, angle and velocity limits come from <a href="https://github.com/ros-industrial/kuka_experimental/tree/8d9292b04a22628b1b78d989e2ddd3abb913bf92/kuka_kr210_support" target="_blank" rel="noopener">ROS-Industrial</a>. The dispenser, fixtures and process settings are illustrative.</p>
+    <h3>Workpiece scale</h3>
+    <p>The windshield comes from the 2010 Toyota Yaris model by NCAC at George Washington University, distributed by <a href="https://www.nhtsa.gov/crash-simulation-vehicle-models" target="_blank" rel="noopener">NHTSA</a>. Its projected span in the best-fit plane is 1,313 × 913 mm. The two paths follow offsets from its edge.</p>
+    <p>The open gearbox is a 558 × 326 × 201 mm CAD assembly inspired by the <a href="https://www.universal-robots.com/industries/automotive-manufacturing/glue-adhesive-application/" target="_blank" rel="noopener">Universal Robots dispensing example</a>. Those dimensions describe the demo model. The pictured unit’s dimensions are unknown. Both paths follow the machined rim, 8 or 5 mm from its inner edge.</p>
+    <h3>One path, two speed profiles</h3>
+    <p>vegam runs twice in your browser. Both runs limit joint velocity, acceleration and jerk. The blue run also limits nozzle speed to your target, acceleration to 1.8 m/s² and jerk to 18 m/s³. The orange run uses one global speed adjustment to match the blue cycle time. Switch constraints to compare the same spot.</p>
+    <h3>Why speed matters</h3>
+    <p>The pump rate equals target speed × target bead area. Flow stays constant throughout each pass. Dividing deposited volume by travel distance gives the average bead cross-section in each segment of about 5 mm. Starts, stops and tight corners can still build up extra material.</p>
+    <p>Widths are exaggerated for visibility. This simulation estimates deposition along a line. It does not model spreading, overlapping beads, valve dynamics or collision clearance.</p>
+    <form method="dialog"><button class="primary">Close</button></form>
+  </dialog>
+  <script type="module" src="main.js"></script>
+</body>
+</html>
