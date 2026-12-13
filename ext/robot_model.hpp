@@ -210,6 +210,22 @@ class RobotModel {
     return T * m_pending;
   }
 
+  // Translational Jacobian at the tool origin, expressed in world axes.
+  MatrixX toolJacobian(const VectorX& q) const {
+    const Vec3 tip = toolPose(q).p;
+    MatrixX J(3, dof());
+    Transform parent;
+    for (int i = 0; i < dof(); ++i) {
+      const Body& body = m_bodies[i];
+      const Transform joint = parent * body.origin;
+      const Vec3 axis = joint.R * body.axis;
+      if (body.type == JointType::Revolute) J.col(i) = axis.cross(tip - joint.p);
+      else J.col(i) = axis;
+      parent = parent * jointTransform(i, q[i]);
+    }
+    return J;
+  }
+
   // Motion of the tool frame (in the tool frame), with the acceleration of
   // its origin minus gravity.
   FrameMotion toolMotion(const VectorX& q, const VectorX& qd, const VectorX& qdd) const {

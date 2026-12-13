@@ -161,16 +161,33 @@ Scrub the timeline to inspect the synchronized motion and per-joint torque.
 
 </td>
 </tr>
+<tr>
+<td width="42%" valign="top"><a href="https://hashb.github.io/vegam-demos/robot-milling/"><img src="docs/previews/robot-milling.webp" alt="UR5 milling a clamped panel"></a></td>
+<td valign="top">
+
+### Robot milling
+
+[Mill six passes](https://hashb.github.io/vegam-demos/robot-milling/) across
+a panel with a UR5. The planner estimates how far the cutter deflects under
+load from the arm's pose, joint stiffness and feed rate. It accounts for
+cutting forces in the joint torque limits.
+
+Compare two fixed feeds with an adaptive feed that slows down where the
+arm flexes most. Adjust the tolerance and inspect the predicted error map,
+or scrub the timeline to see how the compliance ellipsoid changes.
+
+</td>
+</tr>
 </table>
 
 ## Layout
 
 - `adhesive-dispensing/`, `bin-picking/`, `palletizing/`, `arc-welding/`,
-  `inspection/`, `machine-tending/`, `lab-transport/`: the demos. The planners
+  `inspection/`, `machine-tending/`, `lab-transport/`, `robot-milling/`: the demos. The planners
   run in web workers and in Node.js.
 - `ext/`: C++ extensions built into the vegam module without changing vegam
   (dynamics, torque limits, suction grip, tool-frame limits, image-space
-  velocity, tray friction). See [`ext/README.md`](ext/README.md).
+  velocity, tray friction, tool deflection). See [`ext/README.md`](ext/README.md).
 - `wasm/`: prebuilt vegam and VAMP modules. See [`wasm/README.md`](wasm/README.md).
 - `assets/`: GLB meshes of the robots, workpieces and items.
 - `scripts/`: rebuild the WebAssembly modules and convert the meshes.

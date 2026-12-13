@@ -49,6 +49,10 @@ const installVegamExt = () => {
     return model;
   };
 
+  M.CutterCompliance.prototype.states = function (q, qd, engagement) {
+    return this._states(q, qd, opt(engagement));
+  };
+
   const C = M.Constraints.prototype;
   // Joint torque limits with RNEA inverse dynamics of `model` (copied, with
   // its current payload). `limit`: one value per joint (symmetric) or
@@ -90,6 +94,13 @@ const installVegamExt = () => {
   // and friction limits. Larger values relax the cone while the tray is empty.
   C.trayFriction = function (model, mu, scale) {
     M.ext_trayFriction(this, model, mu, opt(scale));
+  };
+  // `engagement`: { s, v }, a contact fraction along the path (0 in air).
+  C.toolDeflection = function (cutter, tolerance, engagement) {
+    M.ext_toolDeflection(this, cutter, tolerance, opt(engagement));
+  };
+  C.cuttingTorque = function (cutter, limit, engagement) {
+    M.ext_cuttingTorque(this, cutter, limit, opt(engagement));
   };
 };
 if (Module.RobotModel) installVegamExt();

@@ -1,6 +1,6 @@
 // The vegam WebAssembly module of the demos: vegam's own bindings plus the
 // extensions in this directory (RNEA dynamics, joint torque limits, suction
-// grip, tool-frame limits, image-space velocity, tray friction).
+// grip, tool-frame limits, image-space velocity, tray friction and cutter deflection).
 //
 // vegam's bindings/wasm.cpp is compiled unchanged, as part of this
 // translation unit, so the existing JavaScript API (Path, Constraints,
@@ -17,6 +17,7 @@
 #include "tool_frame.hpp"
 #include "image_velocity.hpp"
 #include "tray_friction.hpp"
+#include "tool_deflection.hpp"
 
 namespace {
 
@@ -417,6 +418,52 @@ void trayFriction(ConstraintsJS& limits, const RobotModelPtr& model, double mu, 
   limits.items.push_back(std::make_shared<vegam_ext::TrayFriction>(*model, mu, piecewiseLinear(scale)));
 }
 
+using vegam_ext::CutterCompliance;
+using CutterPtr = CutterCompliance::Ptr;
+
+CutterPtr newCutterCompliance(const RobotModelPtr& model, const em::val& stiffness, double coefficient) {
+  if (!model) throw std::invalid_argument("CutterCompliance: model is null");
+  return std::make_shared<const CutterCompliance>(*model, perJoint(stiffness, model->dof(), "stiffness"), coefficient);
+}
+
+// Per sample: column-major compliance, world displacement, and cutter load in joint space.
+em::val cutterStates(const CutterCompliance& cutter, const em::val& q, const em::val& qd, const em::val& engagement) {
+  const int n = cutter.model().dof();
+  const Vectors Q = toRows(q, n), QD = toRows(qd, n);
+  const Vector E = perJoint(engagement, static_cast<int>(Q.size()), "engagement");
+  if (QD.size() != Q.size()) throw std::invalid_argument("CutterCompliance: joint arrays of different lengths");
+  std::vector<double> matrices, displacement, processTorque;
+  matrices.reserve(9 * Q.size());
+  displacement.reserve(3 * Q.size());
+  processTorque.reserve(static_cast<std::size_t>(n) * Q.size());
+  for (std::size_t i = 0; i < Q.size(); ++i) {
+    const auto J = cutter.model().toolJacobian(Q[i]);
+    const Mat3 C = cutter.compliance(J);
+    const Vec3 force = cutter.resistingForce(J * QD[i], E.size() ? E[i] : 1);
+    const Vec3 delta = C * force;
+    const Vector tau = -J.transpose() * force;
+    matrices.insert(matrices.end(), C.data(), C.data() + 9);
+    displacement.insert(displacement.end(), delta.data(), delta.data() + 3);
+    processTorque.insert(processTorque.end(), tau.data(), tau.data() + n);
+  }
+  em::val out = em::val::object();
+  out.set("compliance", toFloat64Array(matrices));
+  out.set("displacement", toFloat64Array(displacement));
+  out.set("processTorque", toFloat64Array(processTorque));
+  return out;
+}
+
+void toolDeflection(ConstraintsJS& limits, const CutterPtr& cutter, double tolerance, const em::val& engagement) {
+  limits.items.push_back(std::make_shared<vegam_ext::ToolDeflection>(cutter, tolerance, piecewiseLinear(engagement)));
+}
+
+void cuttingTorque(ConstraintsJS& limits, const CutterPtr& cutter, const em::val& limit, const em::val& engagement) {
+  if (!cutter) throw std::invalid_argument("cuttingTorque: cutter is null");
+  Vector lower, upper;
+  torqueBounds(limit, cutter->model().dof(), lower, upper);
+  limits.items.push_back(std::make_shared<vegam_ext::CuttingTorque>(cutter, lower, upper, piecewiseLinear(engagement)));
+}
+
 }  // namespace
 
 EMSCRIPTEN_BINDINGS(vegam_ext) {
@@ -458,4 +505,11 @@ EMSCRIPTEN_BINDINGS(vegam_ext) {
       .function("intrinsics", &G<&cameraIntrinsics>::call);
   em::function("ext_imageVelocity", &G<&imageVelocity>::call);
   em::function("ext_trayFriction", &G<&trayFriction>::call);
+
+  em::class_<CutterCompliance>("CutterCompliance")
+      .smart_ptr<CutterPtr>("CutterCompliancePtr")
+      .constructor(&newCutterCompliance)
+      .function("_states", &G<&cutterStates>::call);
+  em::function("ext_toolDeflection", &G<&toolDeflection>::call);
+  em::function("ext_cuttingTorque", &G<&cuttingTorque>::call);
 }

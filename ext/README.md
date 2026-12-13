@@ -20,6 +20,7 @@ by every demo from:
 | [`robot_model.hpp`](robot_model.hpp) | `RobotModel`: URDF joints and link inertials, fixed links lumped into their parent, a payload on the tool frame, recursive Newton-Euler inverse dynamics, mass matrix, tool pose. Plain C++ and Eigen. |
 | [`suction_grip.hpp`](suction_grip.hpp) | `SuctionGrip`: a `vegam::LinearConstraint` on the cup forces of a vacuum gripper holding the payload (pull and shear per cup, from the payload's linear and angular acceleration). |
 | [`tray_friction.hpp`](tray_friction.hpp) | `TrayFriction` keeps the effective support acceleration within an eight-sided friction cone expressed in the tray frame. |
+| [`tool_deflection.hpp`](tool_deflection.hpp) | Cutter compliance, a deflection-based path-speed limit, and a torque constraint with feed-dependent cutting load. |
 | [`tool_frame.hpp`](tool_frame.hpp) | `ToolFrameKinematics`: the tool's velocity, acceleration and jerk expressed in the moving tool frame, through Taylor jets of the `RobotModel` chain. |
 | [`image_velocity.hpp`](image_velocity.hpp) | `PinholeCamera` on the tool frame, and `ImageVelocity`: a `vegam::LinearConstraint` on the pixel speed of world points (motion blur). |
 | [`module.cpp`](module.cpp) | The module: includes vegam's `bindings/wasm.cpp`, then a second `EMSCRIPTEN_BINDINGS(vegam_ext)` block. |
@@ -127,6 +128,27 @@ position-dependent tray rotation applies to acceleration and gravity. A
 scale of one gives the strict cone. A larger scale adds slack in multiples
 of the level tray's static friction allowance for portions of a path where
 the tray is empty.
+
+### Cutter deflection and torque
+
+```js
+const cutter = new vegam.CutterCompliance(model, jointStiffness, cuttingCoefficient);
+const engagement = { s: [lead, cutStart, cutEnd, exit], v: [0, 1, 1, 0] };
+limits.toolDeflection(cutter, toleranceMetres, engagement);
+limits.cuttingTorque(cutter, jointTorqueLimits, engagement);
+const { compliance, displacement, processTorque } = cutter.states(q, qd, engagementPerSample);
+```
+
+`model` ends at the cutting point. `jointStiffness` is in N·m/rad for revolute
+joints and N/m for prismatic joints. The translational Jacobian gives the
+world-space compliance `C = J K⁻¹ Jᵀ`. The demo uses an illustrative cutting
+force proportional to feed and opposite its direction. Deflection is linear
+in path speed for a fixed path position, so its magnitude gives an exact
+upper bound on squared path speed at each solver gridpoint. The motor torque
+needed to oppose the cutting force is linear in path speed. The optional
+cutting torque constraint adds it through the solver’s linear-velocity term.
+It assumes linear joint compliance and uses rounded UR5 stiffness estimates.
+[UR5 stiffness model and contact-point Jacobian](https://www.mdpi.com/2075-1702/14/5/473)
 
 ### Tool-frame limits
 
