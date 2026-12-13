@@ -16,6 +16,7 @@
 
 import { ik, linearIk, tcpPose, translation, column, buildVegamChain, DOF } from './kinematics.js';
 import { obstacles, TOTES, toteRim, HOME } from './cell.js';
+import { createVampCollision } from './vamp-collision.js';
 
 const OFF = 100;  // scale of a limit that is switched off on part of the path
 const DOWN = [0, 0, -1];
@@ -42,22 +43,9 @@ export const DEFAULT_SETTINGS = {
 };
 
 export function createPlanner({ vegam, vamp, limits }) {
-  const env = new vamp.Environment();
-  for (const b of obstacles()) env.add_cuboid(...b.c, 0, 0, 0, ...b.h);
+  const { env, vec, valid } = createVampCollision(vamp, obstacles());
   const chain = buildVegamChain(vegam);
   const rng = new vamp.RNG();
-
-  const vec = (a) => {
-    const v = new vamp.VectorFloat();
-    for (const x of a) v.push_back(x);
-    return v;
-  };
-  const valid = (q) => {
-    const v = vec(q);
-    const ok = vamp.validate(v, env);
-    v.delete();
-    return ok;
-  };
 
   // IK with the elbow up, closest to `ref`.
   function solveIk(p, approach, ref, { requireValid = true, vertical = false } = {}) {

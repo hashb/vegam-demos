@@ -5,8 +5,8 @@ jerk-limited time-optimal path parametrization library, compiled to
 WebAssembly. **[Open the demos](https://hashb.github.io/vegam-demos/)**
 (GitHub Pages, served from `main`).
 
-Everything runs client-side: planning in WebAssembly, three.js for the scene,
-uPlot for the plots. The site is plain ES modules with no build step.
+Everything runs client-side, with planning in WebAssembly and three.js for
+the scenes. The site is plain ES modules with no build step.
 
 ## Demos
 
@@ -124,13 +124,33 @@ allowed blur and the window.
 
 </td>
 </tr>
+<tr>
+<td width="42%" valign="top"><a href="machine-tending/"><img src="docs/previews/machine-tending.webp" alt="A UR5 lowering a blank into the fixture of a CNC machine"></a></td>
+<td valign="top">
+
+### Machine tending
+
+[`machine-tending/`](machine-tending/) runs a UR5 through loading, machining,
+unloading and returning to the infeed. Orange marks the doorway and interior
+zone, where the tool is capped at 0.22 m/s and 0.75 m/s². VAMP checks the
+blended motions, including the exterior move with the shutter closed.
+The RNEA torque model includes the selected blank mass during the load and
+unload moves.
+
+The exterior move uses vegam's `duration` to finish as the shutter opens,
+with motion rounded to 4 ms controller ticks. If the cut finishes before
+the robot can return, the timeline shows the extra wait before reopening.
+Scrub the timeline to inspect the synchronized motion and per-joint torque.
+
+</td>
+</tr>
 </table>
 
 ## Layout
 
 - `adhesive-dispensing/`, `bin-picking/`, `palletizing/`, `arc-welding/`,
-  `inspection/`: the demos. Each `planner-core.js` runs in a web worker and
-  in Node.js.
+  `inspection/`, `machine-tending/`: the demos. Each `planner-core.js` runs
+  in a web worker and in Node.js.
 - `ext/`: C++ extensions built into the vegam module without changing vegam
   (dynamics, torque limits, suction grip, tool-frame limits, image-space
   velocity). See [`ext/README.md`](ext/README.md).

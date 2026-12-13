@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Run a UR5 machine-tending cell with vegam. Change the blank mass and synchronize the robot to the CNC cycle.">
+  <title>Machine tending · vegam demos</title>
+  <link rel="stylesheet" href="../theme.css">
+  <link rel="stylesheet" href="style.css">
+  <script src="../theme.js"></script>
+  <script type="importmap">
+    { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+    } }
+  </script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="icon-cube" viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3zM4 7.5l8 4.5 8-4.5M12 12v9"/></symbol>
+    <symbol id="icon-play" viewBox="0 0 24 24"><path fill="currentColor" d="m7 4 13 8-13 8Z"/></symbol>
+    <symbol id="icon-pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14M16 5v14"/></symbol>
+    <symbol id="icon-reset" viewBox="0 0 24 24"><path d="M3.5 6v5h5M4 10a8 8 0 1 1 1.5 7"/></symbol>
+  </svg>
+  <header>
+    <a class="brand" href="../" aria-label="vegam demos">vegam</a>
+    <h1>Machine tending</h1>
+    <a class="quiet" href="https://hashb.github.io/vegam-topp3-dev/" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24"><path d="M12 6c-3-2-6-2-10-1v14c4-3 9-1 10 1 1-2 6-4 10-1V5c-4-1-7-1-10 1v14"/></svg><span>Docs</span>
+    </a>
+    <a class="quiet" href="https://github.com/hashb/vegam-demos" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24"><path d="m7.5 6-6 6 6 6m9-12 6 6-6 6M14 4l-4 16"/></svg><span>Source</span>
+    </a>
+    <button class="quiet" id="theme" aria-label="Change theme" type="button">
+      <svg viewBox="0 0 24 24" class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5M19 5l-1.5 1.5"/></svg>
+      <svg viewBox="0 0 24 24" class="moon"><path d="M20.5 14a9 9 0 0 1-10.6-10.6A9 9 0 1 0 20.5 14Z"/></svg>
+    </button>
+  </header>
+  <main>
+    <section id="viewport" aria-label="3D machine tending cell">
+      <canvas id="scene" aria-label="UR5 and CNC machine. Drag to orbit, scroll to zoom."></canvas>
+      <div class="scene-info">
+        <div class="eyebrow"><i id="lamp"></i><span id="machine-state">CNC ready</span></div>
+        <div id="robot-state">Preparing cycle</div>
+        <div class="scene-legend"><span><i class="air"></i> Open air</span><span><i class="slow"></i> Slow zone</span></div>
+      </div>
+      <div class="views"><button class="quiet" id="view" type="button" title="Reset 3D view" aria-label="Reset 3D view"><svg><use href="#icon-cube"/></svg></button></div>
+    </section>
+    <div id="transport">
+      <button id="play" type="button" aria-label="Play" title="Play" disabled><svg><use href="#icon-play"/></svg></button>
+      <input id="scrub" type="range" aria-label="Cycle time position" min="0" max="0" step="0.004" value="0" disabled>
+      <time id="elapsed">0.00 s</time>
+      <button id="restart" class="quiet" type="button" aria-label="Restart cycle" title="Restart cycle" disabled><svg><use href="#icon-reset"/></svg><span>Restart</span></button>
+    </div>
+    <aside id="panel" aria-label="Cycle settings and results">
+      <section>
+        <h2>Cycle summary</h2>
+        <p id="status" role="status">Loading the simulation…</p>
+        <dl class="metrics">
+          <div><dt>Robot cycle time</dt><dd id="total">—</dd></div>
+          <div><dt>Peak joint torque</dt><dd id="peak">—</dd></div>
+          <div><dt>Doorway tool speed</dt><dd>0.22 m/s</dd></div>
+          <div><dt>Doorway tool acceleration</dt><dd>0.75 m/s²</dd></div>
+        </dl>
+      </section>
+      <section aria-labelledby="settings">
+        <h2 id="settings">Cell</h2>
+        <label class="slider">Blank mass <input id="mass" type="range" step="0.25"><output id="mass-value" for="mass"></output></label>
+        <label class="slider">CNC cutting time <input id="cycle" type="range" step="0.25"><output id="cycle-value" for="cycle"></output></label>
+        <p class="foot">UR5 · RNEA · WebAssembly</p>
+      </section>
+    </aside>
+    <div id="plots">
+      <section aria-labelledby="timing-label">
+        <div class="plot-head"><h2 id="timing-label">Cycle timeline</h2></div>
+        <div class="timeline">
+          <span>Robot</span><div id="robot-track" class="track"></div>
+          <span>CNC</span><div id="cnc-track" class="track"></div>
+        </div>
+        <div class="timing-key"><span class="loaded">Carrying</span><span class="cutting">Cutting</span><span class="door">Shutter moving</span></div>
+      </section>
+      <section aria-labelledby="torque-label">
+        <div class="plot-head"><h2 id="torque-label">Joint torque</h2><small>of rated torque</small></div>
+        <div id="joints" class="joints" aria-label="Current joint torque"></div>
+        <canvas id="torque" aria-label="Six joint torques as percentages of their limits"></canvas>
+      </section>
+    </div>
+  </main>
+  <script type="module" src="main.js"></script>
+</body>
+</html>
