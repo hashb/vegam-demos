@@ -1,6 +1,6 @@
 # vegam demos
 
-**[Open the demos](https://hashb.github.io/vegam-demos/)** · [Windshield bonding](https://hashb.github.io/vegam-demos/adhesive-dispensing/) · [Gearbox sealing](https://hashb.github.io/vegam-demos/adhesive-dispensing/#gearbox) · [Random bin picking](https://hashb.github.io/vegam-demos/bin-picking/)
+**[Open the demos](https://hashb.github.io/vegam-demos/)** · [Windshield bonding](https://hashb.github.io/vegam-demos/adhesive-dispensing/) · [Gearbox sealing](https://hashb.github.io/vegam-demos/adhesive-dispensing/#gearbox) · [Random bin picking](https://hashb.github.io/vegam-demos/bin-picking/) · [Palletizing](https://hashb.github.io/vegam-demos/palletizing/)
 
 Interactive browser demos of [vegam](https://github.com/hashb/vegam-topp3-dev),
 a fast, jerk-limited time-optimal path parametrization library, compiled to
@@ -135,10 +135,55 @@ everything (planning, physics, rendering) runs client-side: three.js for the
 scene, uPlot for the plots, and the planners as WebAssembly. The site is plain
 ES modules with no build step.
 
+## Palletizing
+
+![Palletizing demo](docs/palletizing.png)
+
+[`palletizing/`](palletizing/): a UR5 with a four-cup vacuum gripper stacks
+cases from a conveyor onto a pallet, layer by layer. Change the case mass
+(1 to 9 kg), the pattern (column or interlocked layers) and the stack height
+(1 to 4 layers). The cell is scaled to the UR5's 0.85 m reach. It stands in
+for a UR20 palletizing full-size cases.
+
+Fixed joint velocity and acceleration limits have to be tuned for the
+heaviest case at the hardest placement. Every lighter case and closer
+placement then runs slower than it needs to. Three ways to time the same
+paths:
+
+- **Torque + grip** gives vegam the dynamics. Joint torque limits use the
+  case's mass and inertia in a recursive Newton-Euler model
+  (`jointTorque`). A suction grip constraint keeps each cup's pull and shear
+  within its limit while carrying (`suctionGrip`). Each case and placement
+  gets the speed it can take. Friction and motor torque-speed derating are
+  optional.
+- **Fixed** scales the robot's joint acceleration and jerk limits down once.
+  The scale is the largest at which a 9 kg case stays within the torque and
+  cup limits at the near and far corners of the bottom and top layers. The
+  demo tunes it by bisection whenever the cell changes.
+- **Untuned** uses the robot's fastest joint limits without the payload.
+  Heavy cases ask for more torque than the motors have. A case falls when a
+  cup goes over its limit.
+
+A cycle is two moves, each one blended vegam solve. The carry move lifts
+straight up, transfers and lowers straight down to the placement. The return
+move comes back empty. The robot stops to place and to pick, so the payload
+changes between moves, not within one. The torque plot normalizes each joint
+by its rated torque and highlights the binding joint. The grip plot shows the
+most loaded cup's pull and shear. The panel shows cases per minute for the
+whole pallet, the mean cycle time per layer, and cases per minute against
+case mass. A second worker plans every placement for these charts.
+
+The dynamics and the cup constraint are C++ extensions in [`ext/`](ext/),
+built into the vegam module without changing vegam. Inertias are approximate
+(ROS-Industrial UR5). Friction, derating, cup limits and accelerations are
+illustrative. The arm is not collision-checked against the stack. The
+straight moves and transfer height keep the case clear of it.
+
 ## Layout
 
 - `adhesive-dispensing/` uses a web worker for the KUKA joint paths and both timing profiles.
 - `bin-picking/`: the demo (`planner-core.js` runs in a worker and in Node.js).
+- `palletizing/`: the demo (`planner-core.js` runs in a worker and in Node.js).
 - `ext/`: C++ extensions of vegam (RNEA dynamics, joint torque limits) built
   into the vegam module, against an unchanged vegam; see [`ext/README.md`](ext/README.md).
 - `wasm/`: prebuilt vegam and VAMP modules; see [`wasm/README.md`](wasm/README.md).
@@ -153,6 +198,9 @@ alignment, speed, timing, volume, joint travel and profile switching.
 
 `node tests/dynamics.mjs` checks the extension's inverse dynamics against
 Pinocchio and plans with joint torque limits.
+
+`node tests/palletizing-smoke.mjs` checks the suction grip constraint and
+that the palletizing plans stay within their torque and cup limits.
 
 Run `python3 -m http.server` from the repository root and open
 [the local demos](http://localhost:8000/).

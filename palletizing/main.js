@@ -1,0 +1,503 @@
+// Palletizing demo: a worker plans each case in three ways (torque and grip
+// limits, fixed limits, untuned), the main thread plays the active one, and
+// a second worker tunes the fixed limits and fills the pallet statistics.
+import * as THREE from 'three';
+import { createScene } from './scene.js';
+import { createPlots } from './plots.js';
+import { DEFAULT_SETTINGS, DWELL, MODES } from './planner-core.js';
+import { placements, CASE, PICK_TOP, CONVEYOR, GRIPPER, MASS_RANGE } from './cell.js';
+import { DOF } from '../bin-picking/kinematics.js';
+
+const $ = (id) => document.getElementById(id);
+const status = (msg, error = false) => {
+  $('status').textContent = msg;
+  $('status').classList.toggle('error', error);
+};
+const MODE_NAMES = { torque: 'Torque + grip', fixed: 'Fixed limits', max: 'Untuned' };
+const pct = (x) => Math.round(100 * x) + '%';
+
+// ---------------------------------------------------------------------------
+// Settings.
+
+function readSettings() {
+  return {
+    ...DEFAULT_SETTINGS,
+    mass: Number($('mass').value),
+    pattern: $('pattern').value,
+    layers: Number($('layers-n').value),
+    pull: Math.max(10, Number($('pull').value)),
+    shear: Math.max(5, Number($('shear').value)),
+    friction: $('friction').checked,
+    derating: $('derating').checked,
+  };
+}
+// Settings that change the fixed limits (all but the case mass).
+const tuneKey = (s) => JSON.stringify([s.pattern, s.layers, s.pull, s.shear, s.friction, s.derating]);
+const planKey = (s) => JSON.stringify([tuneKey(s), s.mass]);
+
+function bindPanel(onChange) {
+  let timer = null;
+  const changed = () => {
+    $('mass').nextElementSibling.textContent = Number($('mass').value).toFixed(1) + ' kg';
+    $('layers-n').nextElementSibling.textContent = $('layers-n').value;
+    clearTimeout(timer);
+    timer = setTimeout(onChange, 200);
+  };
+  for (const el of document.querySelectorAll('#settings input, #settings select')) el.addEventListener('input', changed);
+  $('settings').onsubmit = (e) => e.preventDefault();
+  $('settings').onreset = () => queueMicrotask(changed);
+  $('mass').min = MASS_RANGE[0];
+  $('mass').max = MASS_RANGE[1];
+  changed();
+  clearTimeout(timer);
+}
+
+// ---------------------------------------------------------------------------
+// Workers.
+
+function createWorker(onEvent) {
+  const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
+  let nextId = 1;
+  const pending = new Map();
+  let readyResolve, readyReject;
+  const ready = new Promise((res, rej) => { readyResolve = res; readyReject = rej; });
+  worker.onmessage = ({ data: m }) => {
+    if (m.type === 'ready') return readyResolve(m);
+    if (m.type === 'error' && m.id == null) return readyReject(new Error(m.message));
+    const p = pending.get(m.id);
+    if (onEvent && m.type !== 'cycle') onEvent(m);
+    if (!p) return;
+    if (m.type === 'error') { pending.delete(m.id); p.reject(new Error(m.message)); }
+    else if (m.type === 'cycle' || m.type === 'stats-done') { pending.delete(m.id); p.resolve(m); }
+  };
+  worker.onerror = (e) => readyReject(new Error(e.message || 'the planner failed to load'));
+  worker.postMessage({ type: 'init' });
+  const call = (msg) => new Promise((resolve, reject) => {
+    const id = nextId++;
+    pending.set(id, { resolve, reject });
+    worker.postMessage({ ...msg, id });
+  });
+  return { ready, call };
+}
+
+// ---------------------------------------------------------------------------
+// Cycle timeline: pick dwell, carry, place dwell, return.
+
+function timeline(profile) {
+  const t1 = DWELL.pick, t2 = t1 + profile.carry.duration, t3 = t2 + DWELL.place;
+  return { t1, t2, t3, end: t3 + profile.ret.duration };
+}
+
+function sampleAt(move, t) {
+  const ts = move.t;
+  if (t <= 0) return [0, 0];
+  if (t >= ts.at(-1)) return [ts.length - 1, 0];
+  let lo = 0, hi = ts.length - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (ts[m] <= t) lo = m; else hi = m; }
+  return [lo, (t - ts[lo]) / (ts[hi] - ts[lo])];
+}
+
+function configAt(move, t, out) {
+  const [i, w] = sampleAt(move, t);
+  const j = Math.min(i + 1, move.t.length - 1);
+  for (let k = 0; k < DOF; ++k) out[k] = move.q[i * DOF + k] * (1 - w) + move.q[j * DOF + k] * w;
+  return [i, w];
+}
+
+// When a cup would let go while carrying (any grip ratio over 1).
+function dropTime(profile) {
+  const c = profile.carry;
+  for (let i = 0; i < c.t.length; ++i) if (c.pull[i] > 1 || c.shear[i] > 1) return c.t[i];
+  return null;
+}
+
+// Plot data of one cycle.
+function plotData(profile) {
+  const { t1, t3 } = timeline(profile);
+  const { carry, ret } = profile;
+  const x = [], torque = Array.from({ length: DOF }, () => []), pull = [], shear = [];
+  const push = (move, offset, gripped) => {
+    for (let i = 0; i < move.t.length; ++i) {
+      x.push(move.t[i] + offset);
+      for (let j = 0; j < DOF; ++j) torque[j].push(move.torque[i * DOF + j]);
+      pull.push(gripped ? move.pull[i] : 0);
+      shear.push(gripped ? move.shear[i] : 0);
+    }
+  };
+  push(carry, t1, true);
+  push(ret, t3, false);
+  const joint = carry.torquePeak >= ret.torquePeak ? carry.torqueJoint : ret.torqueJoint;
+  const td = profile.tDrop;
+  return { x, torque, pull, shear, tPlace: t1 + carry.duration, tDrop: td == null ? null : td + t1, joint };
+}
+
+// ---------------------------------------------------------------------------
+
+async function main() {
+  status('Loading the robot and the WebAssembly planner…');
+  const stats = { k: null, key: null, placements: [], masses: [] };
+  const plots = createPlots();
+  const player = createWorker();
+  const statsWorker = createWorker(onStats);
+  const view = await createScene($('scene'));
+  const info = await player.ready;
+  await statsWorker.ready;
+  console.log(`vegam ${info.version} ready`);
+
+  let settings = readSettings();
+  let mode = 'torque', nextMode = null;
+  let paused = false, playback = 1;
+  let pallet = placements(settings.pattern, settings.layers);
+  let index = 0;              // placement of the case being moved
+  let current = null;         // { index, profile, tl, settings }
+  let queued = null;          // promise of the next cycle's profiles
+  let t = 0;                  // time in the current cycle
+  const placed = [], dropped = [];
+  let held = null, incoming = null;
+  const q = new Array(DOF).fill(0);
+
+  // --- Cases. ---
+  const casePool = [];
+  const takeCase = () => casePool.pop() ?? view.makeCase();
+  const flip = new THREE.Matrix4().makeRotationX(Math.PI).setPosition(0, 0, CASE.size[2] / 2);
+  function setCaseOnTool(mesh, tcp) {
+    mesh.matrixAutoUpdate = false;
+    mesh.matrix.multiplyMatrices(tcp, flip);
+    mesh.matrixWorldNeedsUpdate = true;
+  }
+  function setCaseOnBelt(mesh, x) {
+    mesh.matrixAutoUpdate = false;
+    mesh.matrix.makeTranslation(x, PICK_TOP[1], CONVEYOR.top + CASE.size[2] / 2);
+    mesh.matrixWorldNeedsUpdate = true;
+  }
+  function clearPallet() {
+    for (const m of [...placed, ...dropped.map((d) => d.mesh)]) { m.visible = false; casePool.push(m); }
+    placed.length = dropped.length = 0;
+    if (held) { held.visible = false; casePool.push(held); held = null; }
+    if (incoming) { incoming.visible = false; casePool.push(incoming); incoming = null; }
+  }
+
+  // --- Panel. ---
+  for (const b of document.querySelectorAll('#modes button')) {
+    b.onclick = () => {
+      nextMode = b.dataset.mode;
+      for (const o of document.querySelectorAll('#modes button')) o.setAttribute('aria-pressed', String(o === b));
+      if (current && nextMode !== mode) $('note').textContent = `${MODE_NAMES[nextMode]} from the next case`;
+      document.body.dataset.mode = nextMode;
+      insight();
+    };
+  }
+  $('show-path').addEventListener('change', (e) => view.showPath(e.target.checked));
+  $('orbit').onclick = () => view.setCamera('orbit');
+  $('overhead').onclick = () => view.setCamera('overhead');
+  $('explain').onclick = () => $('method').showModal();
+  for (const d of document.querySelectorAll('dialog')) d.querySelector('.close').onclick = () => d.close();
+  $('playback').onchange = (e) => { playback = Number(e.target.value); };
+  const togglePause = () => {
+    paused = !paused;
+    $('pause').querySelector('use').setAttribute('href', paused ? '#i-play' : '#i-pause');
+    $('pause').setAttribute('aria-label', paused ? 'Play' : 'Pause');
+  };
+  $('pause').onclick = togglePause;
+  addEventListener('keydown', (e) => {
+    if (e.code === 'Space' && !e.target.closest('input, select, button, dialog')) { e.preventDefault(); togglePause(); }
+  });
+  $('restart').onclick = () => restart();
+
+  bindPanel(() => {
+    const s = readSettings();
+    const reset = s.pattern !== settings.pattern || s.layers !== settings.layers;
+    const retune = tuneKey(s) !== tuneKey(settings);
+    settings = s;
+    if (retune) stats.k = null;
+    requestStats();
+    if (reset) restart();
+    else queued = null;  // replan the next case with the new settings
+    $('note').textContent = reset ? '' : 'New settings from the next case';
+  });
+
+  // --- Statistics (second worker). ---
+  function onStats(m) {
+    if (m.type === 'tuned') {
+      stats.k = m.k;
+      $('fixed-sub').textContent = `${pct(m.k)} of max accel.`;
+      $('fixed-sub').title = `Joint acceleration and jerk limits at ${pct(m.k)} of the robot's, tuned in ${(m.ms / 1000).toFixed(1)} s`;
+      $('stats-state').textContent = 'Planning every case…';
+      if (current && !current.plans.fixed) queued = null;
+    } else if (m.type === 'placement') {
+      stats.placements[m.index] = m;
+      showStats();
+    } else if (m.type === 'mass') {
+      stats.masses[m.mass] = m.cycleTime;
+      showStats();
+    } else if (m.type === 'error') {
+      $('stats-state').textContent = m.message;
+    }
+  }
+  let statsRequest = null;
+  function requestStats() {
+    stats.placements = [];
+    stats.masses = [];
+    $('stats-state').textContent = stats.k ? 'Planning every case…' : 'Tuning fixed limits…';
+    showStats();
+    const k = stats.k ?? undefined;
+    const req = statsWorker.call({ type: 'stats', settings, k });
+    statsRequest = req;
+    req.then(() => { if (statsRequest === req) $('stats-state').textContent = `${pallet.length} cases`; }, () => {});
+  }
+  function showStats() {
+    const done = stats.placements.filter(Boolean);
+    const mean = (key) => done.reduce((a, p) => a + p[key].cycleTime, 0) / done.length;
+    $('cpm-torque').textContent = done.length ? (60 / mean('torque')).toFixed(1) : '–';
+    $('cpm-fixed').textContent = done.length ? (60 / mean('fixed')).toFixed(1) : '–';
+    // Mean cycle time per layer.
+    const el = $('layers');
+    el.innerHTML = '';
+    const rows = [];
+    for (let k = 0; k < settings.layers; ++k) {
+      const L = done.filter((p) => p.layer === k);
+      if (!L.length) continue;
+      const m = (key) => L.reduce((a, p) => a + p[key].cycleTime, 0) / L.length;
+      rows.push({ k, torque: m('torque'), fixed: m('fixed') });
+    }
+    const top = Math.max(1, ...rows.map((r) => r.fixed), ...rows.map((r) => r.torque));
+    for (const r of rows.reverse()) {
+      const row = document.createElement('div');
+      row.className = 'layer-row';
+      row.innerHTML = `<span>Layer ${r.k + 1}</span><div><i class="m-torque" style="width:${100 * r.torque / top}%"></i>` +
+        `<i class="m-fixed" style="width:${100 * r.fixed / top}%"></i></div>` +
+        `<b>${r.torque.toFixed(2)} s<br><small>${r.fixed.toFixed(2)} s</small></b>`;
+      el.append(row);
+    }
+    const ms = [];
+    for (let m = MASS_RANGE[0]; m <= MASS_RANGE[1]; ++m) ms.push(m);
+    plots.setMass({
+      m: ms, torque: ms.map((m) => (stats.masses[m] ? 60 / stats.masses[m] : null)),
+      fixed: done.length ? 60 / mean('fixed') : null, current: settings.mass,
+    });
+  }
+
+  // --- Planning the next case. ---
+  function request(i) {
+    const s = settings;
+    return player.call({ type: 'cycle', index: i, settings: s, k: stats.k ?? undefined })
+      .then((m) => ({ index: i, profile: m.profiles, key: planKey(s), k: stats.k }));
+  }
+
+  function restart() {
+    clearPallet();
+    pallet = placements(settings.pattern, settings.layers);
+    index = 0;
+    current = null;
+    queued = null;
+    t = 0;
+  }
+
+  // Start the next cycle when its plan is ready.
+  let starting = false;
+  async function startNext() {
+    if (starting) return;
+    starting = true;
+    try {
+      if (!queued) queued = request(index);
+      const want = index;
+      const plan = await queued;
+      if (plan.index !== want || plan.key !== planKey(settings) || (!plan.profile.fixed && stats.k)) {
+        queued = null;
+        return;
+      }
+      if (nextMode) { mode = nextMode; nextMode = null; }
+      if (mode === 'fixed' && !plan.profile.fixed) { status('Tuning the fixed limits…'); queued = null; return; }
+      const profile = plan.profile[mode];
+      profile.tDrop = mode === 'max' ? dropTime(profile) : null;
+      current = { index: want, plans: plan.profile, profile, tl: timeline(profile), mode };
+      t = 0;
+      $('note').textContent = '';
+      held = incoming ?? takeCase();
+      incoming = null;
+      held.visible = true;
+      plots.setCycle(plotData(profile));
+      compare(plan.profile);
+      const toolPath = (move) => {
+        const pts = [];
+        for (let i = 0; i < move.t.length; i += 5) pts.push([move.tool[12 * i], move.tool[12 * i + 1], move.tool[12 * i + 2]]);
+        return pts;
+      };
+      view.setPath(toolPath(profile.carry), toolPath(profile.ret));
+      $('duration').textContent = current.tl.end.toFixed(2);
+      $('place-mark').hidden = false;
+      $('place-mark').style.left = (100 * current.tl.t2 / current.tl.end) + '%';
+      // Plan the case after this one while this one plays.
+      const next = index + 1 < pallet.length ? index + 1 : 0;
+      queued = request(next);
+    } catch (err) {
+      status(err.message, true);
+      console.error(err);
+      queued = null;
+    } finally {
+      starting = false;
+    }
+  }
+
+  function compare(plans) {
+    for (const m of MODES) {
+      const p = plans[m];
+      $('cycle-' + m).textContent = p ? p.cycleTime.toFixed(2) + ' s' : '–';
+      const tp = p ? Math.max(p.carry.torquePeak, p.ret.torquePeak) : null;
+      $('torque-' + m).textContent = p ? pct(tp) : '–';
+      $('torque-' + m).classList.toggle('over', tp > 1.005);
+      $('grip-' + m).textContent = p ? pct(p.carry.gripPeak) : '–';
+      $('grip-' + m).classList.toggle('over', p && p.carry.gripPeak > 1.005);
+    }
+    insight();
+  }
+  function insight() {
+    const plans = current?.plans;
+    const show = nextMode ?? mode;
+    if (!plans) return;
+    const tq = plans.torque, fx = plans.fixed, mx = plans.max;
+    let html;
+    if (show === 'torque') {
+      html = fx ? `This ${settings.mass} kg case takes <b>${tq.cycleTime.toFixed(2)} s</b>, ` +
+        `${(fx.cycleTime - tq.cycleTime).toFixed(2)} s less than with fixed limits, within the motor torques and the cup forces.`
+        : `This ${settings.mass} kg case takes <b>${tq.cycleTime.toFixed(2)} s</b> within the motor torques and the cup forces.`;
+    } else if (show === 'fixed') {
+      html = `Fixed limits are tuned for a ${MASS_RANGE[1]} kg case at the worst placement, so every case takes ` +
+        (fx ? `about as long: <b>${fx.cycleTime.toFixed(2)} s</b> here.` : 'as long.');
+    } else {
+      const over = Math.max(mx.carry.torquePeak, mx.ret.torquePeak);
+      html = mx.carry.gripPeak > 1 ? `At the robot's fastest limits the cups see <b>${pct(mx.carry.gripPeak)}</b> of their limit: the case falls.`
+        : over > 1 ? `At the robot's fastest limits a joint needs <b>${pct(over)}</b> of its rated torque.`
+          : 'This case is light enough for the robot’s fastest limits.';
+    }
+    $('insight').innerHTML = html;
+  }
+
+  // --- Playback. ---
+  let last = performance.now();
+  const shown = { time: -1 };
+  function frame(now) {
+    const dt = Math.min(0.1, (now - last) / 1000) * playback;
+    last = now;
+    if (!paused) advance(dt);
+    for (const d of dropped) fall(d, paused ? 0 : dt);
+    view.render();
+    requestAnimationFrame(frame);
+  }
+
+  let holdUntil = 0;
+  function advance(dt) {
+    if (holdUntil) {
+      if (performance.now() < holdUntil) return;
+      holdUntil = 0;
+      restart();
+    }
+    if (!current) {
+      status(stats.k == null && (nextMode ?? mode) === 'fixed' ? 'Tuning the fixed limits…' : 'Planning…');
+      startNext();
+      return;
+    }
+    t += dt;
+    const { tl, profile } = current;
+    const p = pallet[current.index];
+    let tcp, loads = null;
+    if (t < tl.t1) {
+      tcp = pose(profile.carry, 0);
+      setState('Vacuum on', p);
+      loads = cupsAt(profile.carry, 0, Math.min(1, t / tl.t1));
+    } else if (t < tl.t2) {
+      tcp = pose(profile.carry, t - tl.t1);
+      setState('Carrying', p);
+      loads = cupsAt(profile.carry, t - tl.t1, 1);
+      if (held && profile.tDrop != null && t - tl.t1 >= profile.tDrop) release(profile.carry, t - tl.t1);
+    } else if (t < tl.t3) {
+      tcp = pose(profile.carry, profile.carry.duration);
+      setState('Placing', p);
+    } else if (t < tl.end) {
+      if (held) { placed.push(held); held = null; }
+      tcp = pose(profile.ret, t - tl.t3);
+      setState('Returning', p);
+    } else {
+      if (held) { placed.push(held); held = null; }
+      finishCycle();
+      return;
+    }
+    if (held) setCaseOnTool(held, tcp);
+    view.robot.setCupLoad(loads);
+    // The next case comes in on the belt during the return.
+    const u = Math.max(0, Math.min(1, (t - tl.t3) / Math.max(0.5, tl.end - tl.t3)));
+    if (t >= tl.t3) {
+      if (!incoming) { incoming = takeCase(); incoming.visible = true; }
+      setCaseOnBelt(incoming, PICK_TOP[0] - (1 - u) * 0.9);
+      view.belt.offset.x = -u * 0.9 / 0.25;
+    }
+    plots.setTime(t);
+    $('elapsed').style.width = (100 * Math.min(1, t / tl.end)) + '%';
+    if (Math.abs(t - shown.time) > 0.02) { $('time').textContent = Math.min(t, tl.end).toFixed(2); shown.time = t; }
+  }
+
+  function pose(move, tm) {
+    configAt(move, tm, q);
+    return view.robot.setConfiguration(q);
+  }
+  function cupsAt(move, tm, scale) {
+    const [i] = sampleAt(move, tm);
+    const n = GRIPPER.cups.length;
+    return Array.from({ length: n }, (_, c) => scale * move.cupLoad[i * n + c]);
+  }
+  function setState(label, p) {
+    $('state').textContent = MODE_NAMES[current.mode];
+    $('case-num').textContent = `Case ${p.index + 1} of ${pallet.length} · layer ${p.layer + 1}`;
+    const dropNote = dropped.length ? ` · ${dropped.length} dropped` : '';
+    status(`${label} · ${settings.mass} kg${dropNote}`);
+  }
+
+  // The case falls off the cups: ballistic, with the tool's velocity, to the
+  // floor (or the top of the stack under it).
+  function release(move, tm) {
+    const [i] = sampleAt(move, tm);
+    const v = new THREE.Vector3(move.tool[12 * i + 3], move.tool[12 * i + 4], move.tool[12 * i + 5]);
+    const m = held;
+    held = null;
+    const pos = new THREE.Vector3(), quat = new THREE.Quaternion(), scale = new THREE.Vector3();
+    m.matrix.decompose(pos, quat, scale);
+    m.matrixAutoUpdate = true;
+    m.position.copy(pos);
+    m.quaternion.copy(quat);
+    dropped.push({ mesh: m, v, w: new THREE.Vector3((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6, 0), rest: false });
+    $('note').textContent = `The case fell at ${tm.toFixed(2)} s: a cup reached ${pct(Math.max(move.pull[i], move.shear[i]))} of its limit`;
+  }
+  function fall(d, dt) {
+    if (d.rest || !dt) return;
+    d.v.z -= 9.81 * dt;
+    d.mesh.position.addScaledVector(d.v, dt);
+    d.mesh.rotation.x += d.w.x * dt;
+    d.mesh.rotation.y += d.w.y * dt;
+    const floor = CASE.size[1] / 2;
+    if (d.mesh.position.z <= floor) {
+      d.mesh.position.z = floor;
+      d.mesh.rotation.set(Math.PI / 2 * Math.round(d.mesh.rotation.x / (Math.PI / 2)), Math.PI / 2 * Math.round(d.mesh.rotation.y / (Math.PI / 2)), d.mesh.rotation.z);
+      d.rest = true;
+    }
+  }
+
+  function finishCycle() {
+    index = current.index + 1;
+    current = null;
+    if (index >= pallet.length) {
+      // Full pallet: show it a moment, then start a new one.
+      holdUntil = performance.now() + 2000;
+      status(`Pallet done · ${placed.length} cases${dropped.length ? `, ${dropped.length} dropped` : ''}`);
+    }
+  }
+
+  restart();
+  requestStats();
+  view.robot.setConfiguration([-0.83, -1.0, 1.9, -2.47, -Math.PI / 2, 0]);
+  requestAnimationFrame(frame);
+}
+
+main().catch((err) => {
+  console.error(err);
+  status(err.message, true);
+});
