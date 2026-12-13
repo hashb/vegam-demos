@@ -162,8 +162,10 @@ paths:
   demo tunes it by bisection whenever the cell changes.
 - **Untuned** uses the robot's fastest joint limits without the payload.
   Heavy cases ask for more torque than the motors have. A case falls when a
-  cup goes over its limit. The robot then makes a protective stop: it halts
-  for a moment and the view flashes red.
+  cup goes over its limit and slides off onto the floor if it lands on the
+  conveyor or the pallet. The robot makes a protective stop (the view
+  flashes red), goes to its home pose, and then picks the next case for the
+  same place on the pallet.
 
 A cycle is two moves, each one blended vegam solve. The carry move lifts
 straight up, transfers and lowers straight down to the placement. The return

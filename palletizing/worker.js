@@ -32,6 +32,16 @@ self.onmessage = async ({ data }) => {
       send({ type, id, index: data.index, profiles: out }, buffers);
       return;
     }
+    if (type === 'recover') {
+      // After a dropped case: home, then down to pick the next case.
+      const pl = placements(settings.pattern, settings.layers)[data.index];
+      const r = planner.planRecovery(data.q, pl, settings);
+      const buffers = [];
+      for (const move of [r.home, r.approach])
+        for (const v of Object.values(move)) if (ArrayBuffer.isView(v)) buffers.push(v.buffer);
+      send({ type, id, recovery: r }, buffers);
+      return;
+    }
     if (type === 'stats') {
       const gen = ++generation;
       const s = settings;

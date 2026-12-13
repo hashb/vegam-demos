@@ -26,7 +26,7 @@
 
 import { ik, linearIk, tcpPose, translation, buildVegamChain, DOF } from '../bin-picking/kinematics.js';
 import {
-  LIMITS, GRIPPER, PICK_TOP, CASE, placements, robotChain, casePayload, MASS_RANGE,
+  LIMITS, GRIPPER, PICK_TOP, CASE, placements, robotChain, casePayload, MASS_RANGE, HOME,
 } from './cell.js';
 import { cellBoxes, caseBox, collision } from './collision.js';
 
@@ -389,7 +389,49 @@ export function createPlanner({ vegam }) {
     };
   }
 
-  return { solveIk, cycleGeometry, geometry, pathCollision, planMove, planCycle, cycleTime, tuneFixed, pickPose, robotModel };
+  // ---------------------------------------------------------------------------
+  // Recovery after a dropped case: from where the robot stopped (`qStop`,
+  // empty) to the home pose, then down to pick the next case. Both moves are
+  // collision-checked against the cell and the cases on the pallet; the move
+  // home starts straight up when going directly would hit something.
+  function recoveryGeometry(qStop, placement, s) {
+    const tolerance = s.tolerance;
+    const boxes = [...cellBoxes(), ...placements(s.pattern, s.layers).slice(0, placement.index).map((p) => caseBox(p))];
+    const p0 = translation(tcpPose(qStop));
+    let home = null, hit = null;
+    for (const lift of [0, 0.1, 0.2, 0.3]) {
+      let up = [];
+      if (lift) {
+        try { up = straight(p0, [p0[0], p0[1], p0[2] + lift], qStop).slice(1); } catch { break; }
+      }
+      const move = build([[[qStop, ...up], true], [[HOME], false]]);
+      hit = pathCollision(move, false, boxes, tolerance);
+      if (!hit) { home = move; break; }
+    }
+    if (!home) throw new Error('no collision-free move home' + (hit ? `: the ${hit.robot} hits the ${hit.obstacle}` : ''));
+    // Home -> over the pick at the home height -> straight down onto the case.
+    const z = translation(tcpPose(HOME))[2];
+    const down = straight(PICK_TOP, [PICK_TOP[0], PICK_TOP[1], z], pickPose()).reverse();
+    const across = transfer(HOME, down[0], z);
+    const approach = build([[[HOME, ...across], false], [down.slice(1), true]]);
+    hit = pathCollision(approach, false, boxes, tolerance);
+    if (hit) throw new Error(`no collision-free approach from home: the ${hit.robot} hits the ${hit.obstacle}`);
+    return { home, approach };
+  }
+
+  function planRecovery(qStop, placement, settings) {
+    const s = { ...DEFAULT_SETTINGS, ...settings };
+    const g = recoveryGeometry(qStop, placement, s);
+    return {
+      home: planMove(g.home, { mode: 'torque', mass: 0, s }),
+      approach: planMove(g.approach, { mode: 'torque', mass: 0, s }),
+    };
+  }
+
+  return {
+    solveIk, cycleGeometry, geometry, pathCollision, planMove, planCycle, cycleTime, tuneFixed, pickPose, robotModel,
+    recoveryGeometry, planRecovery,
+  };
 }
 
 export { placements, CASE };

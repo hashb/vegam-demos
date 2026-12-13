@@ -66,10 +66,10 @@ function createWorker(onEvent) {
     if (m.type === 'ready') return readyResolve(m);
     if (m.type === 'error' && m.id == null) return readyReject(new Error(m.message));
     const p = pending.get(m.id);
-    if (onEvent && m.type !== 'cycle') onEvent(m);
+    if (onEvent && m.type !== 'cycle' && m.type !== 'recover') onEvent(m);
     if (!p) return;
     if (m.type === 'error') { pending.delete(m.id); p.reject(new Error(m.message)); }
-    else if (m.type === 'cycle' || m.type === 'stats-done') { pending.delete(m.id); p.resolve(m); }
+    else if (m.type === 'cycle' || m.type === 'recover' || m.type === 'stats-done') { pending.delete(m.id); p.resolve(m); }
   };
   worker.onerror = (e) => readyReject(new Error(e.message || 'the planner failed to load'));
   worker.postMessage({ type: 'init' });
@@ -169,6 +169,7 @@ async function main() {
   // --- Cases. ---
   const casePool = [];
   const takeCase = () => casePool.pop() ?? view.makeCase();
+  const BELT_START = CONVEYOR.x0 + CASE.size[0] / 2;  // where the next case comes in
   const flip = new THREE.Matrix4().makeRotationX(Math.PI).setPosition(0, 0, CASE.size[2] / 2);
   function setCaseOnTool(mesh, tcp) {
     mesh.matrixAutoUpdate = false;
@@ -305,6 +306,12 @@ async function main() {
     t = 0;
   }
 
+  const toolPath = (move) => {
+    const pts = [];
+    for (let i = 0; i < move.t.length; i += 5) pts.push([move.tool[12 * i], move.tool[12 * i + 1], move.tool[12 * i + 2]]);
+    return pts;
+  };
+
   // Start the next cycle when its plan is ready.
   let starting = false;
   async function startNext() {
@@ -322,7 +329,7 @@ async function main() {
       if (mode === 'fixed' && !plan.profile.fixed) { status('Tuning the fixed limits…'); queued = null; return; }
       const profile = plan.profile[mode];
       profile.tDrop = mode === 'max' ? dropTime(profile) : null;
-      current = { index: want, plans: plan.profile, profile, tl: timeline(profile), mode };
+      current = { index: want, plan, plans: plan.profile, profile, tl: timeline(profile), mode };
       t = 0;
       $('note').textContent = '';
       held = incoming ?? takeCase();
@@ -330,11 +337,6 @@ async function main() {
       held.visible = true;
       plots.setCycle(plotData(profile));
       compare(plan.profile);
-      const toolPath = (move) => {
-        const pts = [];
-        for (let i = 0; i < move.t.length; i += 5) pts.push([move.tool[12 * i], move.tool[12 * i + 1], move.tool[12 * i + 2]]);
-        return pts;
-      };
       view.setPath(toolPath(profile.carry), toolPath(profile.ret));
       $('duration').textContent = current.tl.end.toFixed(2);
       $('place-mark').hidden = false;
@@ -415,6 +417,7 @@ async function main() {
       startNext();
       return;
     }
+    if (current.recovery) { recoveryStep(dt); return; }
     t += dt;
     const { tl, profile } = current;
     const p = pallet[current.index];
@@ -427,7 +430,11 @@ async function main() {
       tcp = pose(profile.carry, t - tl.t1);
       setState('Carrying', p);
       loads = cupsAt(profile.carry, t - tl.t1, 1);
-      if (held && profile.tDrop != null && t - tl.t1 >= profile.tDrop) release(profile.carry, t - tl.t1);
+      if (held && profile.tDrop != null && t - tl.t1 >= profile.tDrop) {
+        release(profile.carry, t - tl.t1);
+        recover();
+        return;
+      }
     } else if (t < tl.t3) {
       tcp = pose(profile.carry, profile.carry.duration);
       setState('Placing', p);
@@ -446,8 +453,8 @@ async function main() {
     const u = Math.max(0, Math.min(1, (t - tl.t3) / Math.max(0.5, tl.end - tl.t3)));
     if (t >= tl.t3) {
       if (!incoming) { incoming = takeCase(); incoming.visible = true; }
-      setCaseOnBelt(incoming, PICK_TOP[0] - (1 - u) * 0.9);
-      view.belt.offset.x = -u * 0.9 / 0.25;
+      setCaseOnBelt(incoming, BELT_START + u * (PICK_TOP[0] - BELT_START));
+      view.belt.offset.x = -u * (PICK_TOP[0] - BELT_START) / 0.25;
     }
     plots.setTime(t);
     $('elapsed').style.width = (100 * Math.min(1, t / tl.end)) + '%';
@@ -473,8 +480,8 @@ async function main() {
   // The case falls off the cups: ballistic, with the tool's velocity, until
   // it lands on the floor or on a box of the cell (conveyor, pallet, cases).
   // Running into the side of a box stops it moving sideways. A case that
-  // lands anywhere but the floor is cleared away after a moment (it shrinks
-  // away), so the robot and the next cases do not run into it.
+  // lands anywhere but the floor slides off onto the floor (slideOff), so
+  // the robot and the next cases do not run into it.
   function release(move, tm) {
     const [i] = sampleAt(move, tm);
     const v = new THREE.Vector3(move.tool[12 * i + 3], move.tool[12 * i + 4], move.tool[12 * i + 5]);
@@ -504,16 +511,7 @@ async function main() {
     if (!dt) return;
     const p = d.mesh.position;
     if (d.rest) {
-      if (!d.raised) return;
-      d.restTime += dt;
-      const k = Math.max(0, 1 - (d.restTime - 0.6) / 0.3);  // shrinks away
-      d.mesh.scale.setScalar(Math.max(1e-3, k));
-      if (k === 0) {
-        d.mesh.visible = false;
-        d.mesh.scale.setScalar(1);
-        casePool.push(d.mesh);
-        dropped.splice(dropped.indexOf(d), 1);
-      }
+      if (d.raised) slideOff(d, dt);
       return;
     }
     const boxes = fallBoxes();
@@ -536,8 +534,96 @@ async function main() {
       d.rest = true;
       d.raised = support > 0;
       d.restTime = 0;
+      d.slide = null;
       if (!d.raised) caseBoxes.push({ name: 'dropped case', min: [p.x - hx, p.y - hy, 0], max: [p.x + hx, p.y + hy, 2 * hz] });
     }
+  }
+
+  // A case that landed on the conveyor, the pallet or the stack slides off
+  // the nearest edge and tumbles to the floor. If something higher is in the
+  // way both ways, it is cleared away instead (it shrinks away).
+  const SLIDE_SPEED = 0.8;  // m/s
+  function slideOff(d, dt) {
+    const p = d.mesh.position;
+    const boxes = fallBoxes();
+    const [hx, hy, hz] = halfSizes(d.mesh);
+    const bottom = p.z - hz;
+    if (!d.slide) {
+      const under = boxes.filter((b) => Math.abs(b.max[2] - bottom) < 0.01 &&
+        p.x + hx > b.min[0] && p.x - hx < b.max[0] && p.y + hy > b.min[1] && p.y - hy < b.max[1]);
+      const b = under[0];
+      const edges = b ? [[p.x - b.min[0], -1, 0], [b.max[0] - p.x, 1, 0], [p.y - b.min[1], 0, -1], [b.max[1] - p.y, 0, 1]]
+        : [[0, 1, 0]];
+      const [, dx, dy] = edges.reduce((a, e) => (e[0] < a[0] ? e : a));
+      d.slide = [dx, dy];
+      d.tries = 0;
+    }
+    const x = p.x + d.slide[0] * SLIDE_SPEED * dt, y = p.y + d.slide[1] * SLIDE_SPEED * dt;
+    // Low lips (the conveyor rails) do not stop it.
+    if (blockedSideways(boxes, x, y, hx, hy, bottom + 0.03, p.z + hz)) {
+      if (d.tries++ === 0) { d.slide = [-d.slide[0], -d.slide[1]]; return; }
+      d.restTime += dt;
+      const k = Math.max(0, 1 - d.restTime / 0.3);
+      d.mesh.scale.setScalar(Math.max(1e-3, k));
+      if (k === 0) {
+        d.mesh.visible = false;
+        d.mesh.scale.setScalar(1);
+        casePool.push(d.mesh);
+        dropped.splice(dropped.indexOf(d), 1);
+      }
+      return;
+    }
+    p.x = x;
+    p.y = y;
+    if (supportHeight(boxes, p.x, p.y, hx, hy, bottom + 0.005) < bottom - 0.005) {
+      // Off the edge: it falls, tipping over that edge.
+      d.rest = false;
+      d.v.set(d.slide[0] * SLIDE_SPEED, d.slide[1] * SLIDE_SPEED, 0);
+      d.w.set(-d.slide[1] * 5, d.slide[0] * 5, 0);
+    }
+  }
+
+  // After a dropped case (protective stop): plan the way from here to the
+  // home pose and down to the pick, play it once the stop is over, then try
+  // the same placement again with the next case.
+  function recover() {
+    const r = current.recovery = { plan: null, t: 0, error: null };
+    view.robot.setCupLoad(null);
+    const s = settings;
+    player.call({ type: 'recover', q: q.slice(), index: current.index, settings: s })
+      .then((m) => { r.plan = m.recovery; }, (err) => { r.error = err; });
+    // The same placement comes next: its plans are the ones just played.
+    queued = Promise.resolve(current.plan);
+  }
+  const HOME_DWELL = 0.4;  // s, at the home pose
+  function recoveryStep(dt) {
+    const r = current.recovery;
+    if (r.error) {
+      status(String(r.error.message || r.error), true);
+      index = current.index;
+      current = null;
+      return;
+    }
+    if (!r.plan) { status('Planning the way home…'); return; }
+    if (r.t === 0) view.setPath(toolPath(r.plan.home), toolPath(r.plan.approach));
+    r.t += dt;
+    const { home, approach } = r.plan;
+    const t1 = home.duration, t2 = t1 + HOME_DWELL, end = t2 + approach.duration;
+    const p = pallet[current.index];
+    if (r.t < t1) { pose(home, r.t); setState('Going home', p); }
+    else if (r.t < t2) { pose(home, t1); setState('Home', p); }
+    else if (r.t < end) { pose(approach, r.t - t2); setState('Picking the next case', p); }
+    else {
+      pose(approach, approach.duration);
+      index = current.index;  // the slot is still empty
+      current = null;
+      return;
+    }
+    // The next case comes in on the belt meanwhile.
+    const u = Math.min(1, r.t / Math.max(0.5, end));
+    if (!incoming) { incoming = takeCase(); incoming.visible = true; }
+    setCaseOnBelt(incoming, BELT_START + u * (PICK_TOP[0] - BELT_START));
+    view.belt.offset.x = -u * (PICK_TOP[0] - BELT_START) / 0.25;
   }
 
   function finishCycle() {
