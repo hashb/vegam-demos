@@ -194,13 +194,31 @@ model estimates the coating thickness and shows where it meets the target.
 
 </td>
 </tr>
+<tr>
+<td width="42%" valign="top"><a href="https://hashb.github.io/vegam-demos/motion-control-filming/"><img src="docs/previews/motion-control-filming.webp" alt="Robot camera filming a strawberry splashing into milk"></a></td>
+<td valign="top">
+
+### Motion-control filming
+
+[Film a strawberry splash](https://hashb.github.io/vegam-demos/motion-control-filming/)
+with a UR5 camera rig. The planner stretches the trajectory to reach the
+hero pose and fire the flash at the selected cue. The timeline shows
+when to release the strawberry and reports the earliest feasible cue.
+
+Watch the robot and camera feed side by side. The camera view estimates
+motion blur from image-space velocity at the subject. The planner also
+limits camera angular velocity, angular acceleration, and tool jerk.
+
+</td>
+</tr>
 </table>
 
 ## Layout
 
 - `adhesive-dispensing/`, `bin-picking/`, `palletizing/`, `arc-welding/`,
   `inspection/`, `machine-tending/`, `lab-transport/`, `robot-milling/`,
-  `spray-painting/`: the demos. The planners run in web workers and in Node.js.
+  `spray-painting/`, `motion-control-filming/`: the demos. The planners run
+  in web workers and in Node.js.
 - `ext/`: C++ extensions built into the vegam module without changing vegam
   (dynamics, torque limits, suction grip, tool-frame limits, image-space
   velocity, tray friction, tool deflection). See [`ext/README.md`](ext/README.md).

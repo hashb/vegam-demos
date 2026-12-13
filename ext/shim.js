@@ -81,6 +81,13 @@ const installVegamExt = () => {
   C.toolFrameAcceleration = function (model, limit, options, scale) {
     M.ext_toolFrameAcceleration(this, model, limit, opt(options), opt(scale));
   };
+  // Angular components in the tool frame, in rad/s and rad/s².
+  C.toolAngularVelocity = function (model, limit, options, scale) {
+    M.ext_toolAngularVelocity(this, model, limit, opt(options), opt(scale));
+  };
+  C.toolAngularAcceleration = function (model, limit, options, scale) {
+    M.ext_toolAngularAcceleration(this, model, limit, opt(options), opt(scale));
+  };
   C.toolFrameJerk = function (model, limit, options, scale) {
     M.ext_toolFrameJerk(this, model, limit, opt(options), opt(scale));
   };

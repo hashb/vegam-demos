@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Motion-control filming · vegam demos</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../theme.css">
+  <link rel="stylesheet" href="../machine-tending/style.css">
+  <link rel="stylesheet" href="style.css">
+  <script src="../theme.js"></script>
+  <script type="importmap">
+    { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+    } }
+  </script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="icon-cube" viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3zM4 7.5l8 4.5 8-4.5M12 12v9"/></symbol>
+    <symbol id="icon-top" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="icon-play" viewBox="0 0 24 24"><path fill="currentColor" d="m7 4 13 8-13 8Z"/></symbol>
+    <symbol id="icon-pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14M16 5v14"/></symbol>
+  </svg>
+  <header>
+    <a class="brand" href="../" aria-label="vegam demos">vegam</a>
+    <h1>Motion-control filming</h1>
+    <a class="quiet" href="https://hashb.github.io/vegam-topp3-dev/" aria-label="Docs" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24"><path d="M12 6c-3-2-6-2-10-1v14c4-3 9-1 10 1 1-2 6-4 10-1V5c-4-1-7-1-10 1v14"/></svg><span>Docs</span>
+    </a>
+    <a class="quiet" href="https://github.com/hashb/vegam-demos" aria-label="Source" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24"><path d="m7.5 6-6 6 6 6m9-12 6 6-6 6M14 4l-4 16"/></svg><span>Source</span>
+    </a>
+    <button class="quiet" id="theme" type="button" aria-label="Change theme">
+      <svg viewBox="0 0 24 24" class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5M19 5l-1.5 1.5"/></svg>
+      <svg viewBox="0 0 24 24" class="moon"><path d="M20.5 14a9 9 0 0 1-10.6-10.6A9 9 0 1 0 20.5 14Z"/></svg>
+    </button>
+  </header>
+  <main>
+    <section id="viewport" aria-label="Filming cell and camera feed">
+      <div class="cell-view">
+        <canvas id="scene" aria-label="Robot carrying the camera. Drag to orbit, scroll to zoom."></canvas>
+        <div class="views"><button class="quiet" id="view" type="button" aria-label="Reset cell view"><svg><use href="#icon-cube"/></svg></button></div>
+        <div class="view-label">Robot cell</div>
+      </div>
+      <div class="shot-view">
+        <canvas id="sensor" aria-label="View through the robot camera"></canvas>
+        <div class="view-label">Camera feed</div>
+        <div id="shot-caption"></div>
+      </div>
+    </section>
+    <div id="transport">
+      <button id="play" type="button" aria-label="Play" title="Play" disabled><svg><use href="#icon-play"/></svg></button>
+      <select id="playback" aria-label="Playback speed"><option value="0.25" selected>¼×</option><option value="0.5">½×</option><option value="1">1×</option></select>
+      <input id="scrub" type="range" aria-label="Cycle time position" min="0" max="0" step="0.004" disabled>
+      <time id="elapsed">0.00 s</time>
+      <button class="quiet" id="restart" type="button" disabled>Restart</button>
+    </div>
+    <aside id="panel" aria-label="Camera timing and exposure">
+      <section>
+        <h2>Take timing</h2>
+        <label class="slider">Splash cue <input id="cue" type="range" min="0.25" max="4.50" step="0.05"><output id="cue-value" for="cue"></output></label>
+        <p id="status" role="status">Planning the camera move…</p>
+        <dl class="metrics">
+          <div><dt>Minimum cue time</dt><dd id="minimum">—</dd></div>
+          <div><dt>Release strawberry</dt><dd id="release">—</dd></div>
+          <div><dt>Hero pose and flash</dt><dd id="flash">—</dd></div>
+        </dl>
+      </section>
+      <section>
+        <h2>Motion blur</h2>
+        <label class="check"><input type="checkbox" id="blur" checked> Show camera-induced blur</label>
+        <p class="foot">Estimated from image-space velocity during a 1/250 s exposure. The planner limits camera rotation, angular acceleration, and tool jerk.</p>
+      </section>
+    </aside>
+    <div id="plots">
+      <section>
+        <div class="plot-head"><h2>Take timeline</h2></div>
+        <div id="events">
+          <button type="button" data-event="release" disabled>Drop release</button>
+          <button type="button" data-event="flash" disabled>Splash and flash</button>
+        </div>
+        <div id="event-track" aria-hidden="true"><i class="fall"></i><i class="splash"></i><i class="playhead"></i></div>
+      </section>
+      <section>
+        <div class="plot-head"><h2>Estimated blur</h2><small>px</small></div>
+        <canvas id="blur-plot" aria-label="Peak camera-induced blur at the subject"></canvas>
+      </section>
+    </div>
+  </main>
+  <script type="module" src="main.js"></script>
+</body>
+</html>

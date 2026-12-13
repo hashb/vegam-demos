@@ -324,6 +324,22 @@ void toolFrameAcceleration(ConstraintsJS& limits, const RobotModelPtr& model, co
       limits, [f](const Vector& q, const Vector& qd, const Vector& qdd) { return f->acceleration(q, qd, qdd); },
       limit, options, scale);
 }
+void toolAngularVelocity(ConstraintsJS& limits, const RobotModelPtr& model, const em::val& limit,
+                         const em::val& options, const em::val& scale) {
+  if (!model) throw std::invalid_argument("toolAngularVelocity: model is null");
+  pushToolFrame<constraint::ToolVelocity>(
+      limits, [kinematics = *model](const Vector& q, const Vector& qd) -> Vector {
+        return kinematics.toolMotion(q, qd, Vector::Zero(q.size())).w;
+      }, limit, options, scale);
+}
+void toolAngularAcceleration(ConstraintsJS& limits, const RobotModelPtr& model, const em::val& limit,
+                             const em::val& options, const em::val& scale) {
+  if (!model) throw std::invalid_argument("toolAngularAcceleration: model is null");
+  pushToolFrame<constraint::ToolAcceleration>(
+      limits, [kinematics = *model](const Vector& q, const Vector& qd, const Vector& qdd) -> Vector {
+        return kinematics.toolMotion(q, qd, qdd).wd;
+      }, limit, options, scale);
+}
 void toolFrameJerk(ConstraintsJS& limits, const RobotModelPtr& model, const em::val& limit,
                    const em::val& options, const em::val& scale) {
   const ToolFramePtr f = toolFrameOf(model, "toolFrameJerk");
@@ -496,6 +512,8 @@ EMSCRIPTEN_BINDINGS(vegam_ext) {
 
   em::function("ext_toolFrameVelocity", &G<&toolFrameVelocity>::call);
   em::function("ext_toolFrameAcceleration", &G<&toolFrameAcceleration>::call);
+  em::function("ext_toolAngularVelocity", &G<&toolAngularVelocity>::call);
+  em::function("ext_toolAngularAcceleration", &G<&toolAngularAcceleration>::call);
   em::function("ext_toolFrameJerk", &G<&toolFrameJerk>::call);
 
   em::class_<PinholeCamera>("Camera")

@@ -74,6 +74,10 @@ limits.toolFrameVelocity(model, 0.012, { axes: [0] }, scale);  // x only
 limits.toolFrameAcceleration(model, [1, 1, 2]);
 limits.toolFrameJerk(model, 5, {}, scale);
 model.toolFrameStates(q, qd, qdd, qddd);  // per sample: position (world), then v, a, j in the tool frame
+
+// Angular components about the tool axes, in rad/s and rad/s².
+limits.toolAngularVelocity(model, 1.8);
+limits.toolAngularAcceleration(model, 7);
 ```
 
 ```js

@@ -1,0 +1,22 @@
+#viewport { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); }
+.cell-view, .shot-view { position: relative; min-width: 0; min-height: 0; }
+.shot-view { display: grid; align-content: center; background: #1d2027; border-left: 1px solid var(--line); }
+#sensor { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; }
+.view-label { position: absolute; top: 19px; left: 18px; font-size: 12px; font-weight: 600; pointer-events: none; }
+.shot-view .view-label, #shot-caption { color: #e0e5ed; background: #1d2027ba; padding: 4px 6px; border-radius: 3px; }
+#shot-caption { position: absolute; inset: auto auto 16px 18px; font-size: 12px; }
+#playback, #events button { border: 1px solid var(--border); border-radius: 5px; padding: 5px 8px; background: var(--surface); color: var(--text); }
+#events { display: flex; gap: 7px; flex-wrap: wrap; }
+#events button { font-size: 12px; }
+#event-track { position: relative; height: 12px; border-radius: 3px; background: var(--soft); margin: 12px 0 3px; }
+#event-track i { position: absolute; top: 0; height: 100%; }
+#event-track .fall { left: var(--release, 0%); width: var(--fall, 0%); background: var(--series-vegam); opacity: 0.55; }
+#event-track .splash { left: var(--flash, 0%); width: 2px; background: var(--series-toppra); }
+#event-track .playhead { left: min(var(--cursor, 0%), calc(100% - 1px)); width: 1px; background: var(--muted); }
+.check { display: flex; align-items: center; gap: 6px; margin-top: 9px; font-size: 13px; }
+#blur-plot { display: block; width: 100%; height: 92px; }
+.slider { grid-template-columns: 90px minmax(0, 1fr) 55px; }
+@media (max-width: 660px) {
+  #viewport { grid-template-columns: minmax(0, 1fr); grid-template-rows: 270px auto; height: auto; }
+  .shot-view { border-left: 0; border-top: 1px solid var(--line); }
+}

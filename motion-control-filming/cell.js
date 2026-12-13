@@ -1,0 +1,10 @@
+export const MILK = [0.64, 0, 0.91];
+export const CUP_RADIUS = 0.067;
+export const DROP_HEIGHT = 0.31;
+export const FALL_TIME = Math.sqrt(2 * DROP_HEIGHT / 9.81);
+export const SENSOR = { width: 960, height: 540 };
+export const FOCAL_LENGTH = 1210;
+export const EXPOSURE = 1 / 250;
+export const PIXEL_LIMIT = 430;
+export const SAMPLE_DT = 0.004;
+export const DEFAULT_CUE = 2.50;
