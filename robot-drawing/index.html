@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Sketch or upload an image and watch a UR5 draw it live with vegam's blended multi-stroke path planning, steady pen speed and tool jerk limits.">
+  <title>Robot drawing · vegam demos</title>
+  <script src="../theme.js"></script>
+  <link rel="stylesheet" href="../theme.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 28'%3E%3Cpath fill='%231f5fbf' d='M0 3h8l6 13L23 3h9L14 27Z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/uplot@1.6.32/dist/uPlot.min.css">
+  <link rel="stylesheet" href="../shared/demo.css">
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
+        "uplot": "https://cdn.jsdelivr.net/npm/uplot@1.6.32/dist/uPlot.esm.js"
+      }
+    }
+  </script>
+</head>
+<body data-tone="primary">
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-5m0-3v-.3"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3.5 5v5h5M4 10a8 8 0 1 1 1.5 7"/></symbol>
+    <symbol id="i-path" viewBox="0 0 24 24"><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="6" r="2.5"/><path d="M7.5 18H16a3 3 0 0 0 0-6H8a3 3 0 0 1 0-6h8.5"/></symbol>
+    <symbol id="i-cube" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7l9-5Zm0 20V12l9-5M3 7l9 5"/></symbol>
+    <symbol id="i-board" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M8 14c2-4 5-4 8 0"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="m7 4 13 8-13 8Z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14M16 5v14"/></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24"><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7Z"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V5m0 0-4 4m4-4 4 4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></symbol>
+  </svg>
+  <header>
+    <a class="brand" href="../" aria-label="vegam demos">vegam</a>
+    <h1>Robot drawing</h1>
+    <button class="quiet" id="explain" type="button"><svg><use href="#i-info"/></svg><span>How it works</span></button>
+    <a class="quiet" href="https://hashb.github.io/vegam-topp3-dev/" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24"><path d="M12 6c-3-2-6-2-10-1v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1v14"/></svg><span>Docs</span>
+    </a>
+    <a class="quiet" href="https://github.com/hashb/vegam-demos" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24"><path d="m7.5 6-6 6 6 6m9-12 6 6-6 6M14 4l-4 16"/></svg><span>Source</span>
+    </a>
+    <button class="quiet" id="theme" type="button" aria-label="Change theme">
+      <svg viewBox="0 0 24 24" class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+      <svg viewBox="0 0 24 24" class="moon"><path d="M20.5 14a9 9 0 0 1-10.6-10.6A9 9 0 1 0 20.5 14Z"/></svg>
+    </button>
+  </header>
+  <main>
+    <section id="viewport" aria-label="3D drawing cell">
+      <canvas id="scene" aria-label="UR5 drawing on an easel. Drag to orbit, scroll to zoom."></canvas>
+      <div class="scene-info">
+        <div class="eyebrow"><i class="dot" id="lamp"></i><span id="active-mode">Blended</span></div>
+        <div id="status">Planning strokes…</div>
+        <div id="note"></div>
+      </div>
+      <div class="views">
+        <button id="orbit" type="button" title="Studio view" aria-label="Studio view"><svg><use href="#i-cube"/></svg></button>
+        <button id="board-view" type="button" title="Easel close-up" aria-label="Easel close-up"><svg><use href="#i-board"/></svg></button>
+        <span></span>
+        <label title="Show 3D toolpath"><input type="checkbox" id="show-path" checked aria-label="Show 3D toolpath"><svg><use href="#i-path"/></svg></label>
+      </div>
+      <div class="scene-key" id="scene-key">
+        <span id="key-lo">Slow · heavy ink</span>
+        <i class="bar ink" id="key-bar"></i>
+        <span id="key-hi">Fast · thin streak</span>
+      </div>
+    </section>
+
+    <div id="transport">
+      <button id="pause" type="button" title="Pause (space)" aria-label="Pause" disabled><svg><use href="#i-pause"/></svg></button>
+      <select id="playback" aria-label="Playback speed" title="Playback speed">
+        <option value="1">1×</option><option value="2">2×</option>
+        <option value="4" selected>4×</option><option value="8">8×</option>
+      </select>
+      <div class="track" id="track"><div id="elapsed"></div></div>
+      <span class="clock"><b id="time">0.00</b> / <span id="duration">0.00</span> s</span>
+      <button id="restart" class="quiet" type="button" title="Restart drawing" aria-label="Restart drawing" disabled><svg><use href="#i-reset"/></svg><span>Restart</span></button>
+    </div>
+
+    <aside id="panel" aria-label="Drawing strategies, sketch pad and limits">
+      <section class="compare">
+        <h2>Planning mode</h2>
+        <div id="modes" class="cols-3" role="group" aria-label="Planning mode">
+          <button type="button" data-mode="blended" aria-pressed="true"><svg><use href="#i-pen"/></svg>Blended<small>one vegam plan</small></button>
+          <button type="button" data-mode="restToRest" aria-pressed="false"><svg><use href="#i-stop"/></svg>Rest-to-rest<small>stop per stroke</small></button>
+          <button type="button" data-mode="jointsOnly" aria-pressed="false"><svg><use href="#i-bolt"/></svg>Joints only<small>no speed cap</small></button>
+        </div>
+        <p id="insight" role="status">Planning the strokes in WebAssembly…</p>
+        <table class="cmp" aria-label="Drawing time, solve time and ink uniformity">
+          <thead><tr><th>Metric</th><th class="m-primary">Blended</th><th class="m-muted">Stops</th><th class="m-alt">Joints</th></tr></thead>
+          <tbody>
+            <tr><th>Draw time</th><td id="t-blended">–</td><td id="t-restToRest">–</td><td id="t-jointsOnly">–</td></tr>
+            <tr><th>Ink uniform</th><td id="u-blended">–</td><td id="u-restToRest">–</td><td id="u-jointsOnly">–</td></tr>
+            <tr><th>Peak jerk</th><td id="j-blended">–</td><td id="j-restToRest">–</td><td id="j-jointsOnly">–</td></tr>
+            <tr><th>Solve time</th><td id="s-blended">–</td><td id="s-restToRest">–</td><td id="s-jointsOnly">–</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="artwork">
+        <h2>Sketch or upload</h2>
+        <div class="art-presets" id="presets" role="group" aria-label="Preset drawings">
+          <button type="button" data-preset="portrait" aria-pressed="true">Portrait</button>
+          <button type="button" data-preset="cat" aria-pressed="false">Origami cat</button>
+          <button type="button" data-preset="mandala" aria-pressed="false">Rose</button>
+        </div>
+        <div class="pad-wrap">
+          <canvas id="sketch-pad" width="440" height="440" aria-label="Sketch pad: draw strokes to send to the robot"></canvas>
+        </div>
+        <div class="pad-hint" id="pad-hint">Sketch here or pick a preset</div>
+        <div class="pad-actions">
+          <button type="button" id="pad-clear">Clear</button>
+          <button type="button" id="pad-plan" class="primary" disabled>Draw sketch</button>
+          <label class="btn" for="img-upload" title="Convert a photo into vector strokes">
+            <svg><use href="#i-upload"/></svg>Photo
+            <input type="file" id="img-upload" accept="image/*" hidden>
+          </label>
+        </div>
+      </section>
+
+      <form id="settings">
+        <h2>Pen limits<button type="reset" class="quiet"><svg><use href="#i-reset"/></svg>Reset</button></h2>
+        <label class="slider">Pen speed <input id="drawSpeed" type="range" step="10"><output id="drawSpeed-value" for="drawSpeed"></output></label>
+        <label class="slider">Tool jerk <input id="toolJerk" type="range" step="5"><output id="toolJerk-value" for="toolJerk"></output></label>
+        <label class="slider">Air blend <input id="blend" type="range" step="0.005"><output id="blend-value" for="blend"></output></label>
+        <label class="switch">Speed-colored ink<input type="checkbox" id="heatmap"></label>
+        <p class="foot">UR5 · path-varying tool velocity · blendedWaypoints · TOPPRA3 · WebAssembly</p>
+      </form>
+    </aside>
+
+    <section id="plots" aria-label="Pen speed and tool jerk telemetry">
+      <div class="plot-row">
+        <div>
+          <div class="plot-head">
+            <h2>Pen speed <small>mm/s · shaded = pen on paper</small></h2>
+            <div class="legend">
+              <span class="key" style="--key: var(--series)">Pen speed</span>
+              <span class="key dash" style="--key: var(--sharp)">Target</span>
+            </div>
+          </div>
+          <div id="plot-speed"></div>
+        </div>
+        <div>
+          <div class="plot-head">
+            <h2>Tool jerk <small>m/s³ · anti-chatter</small></h2>
+            <div class="legend">
+              <span class="key" style="--key: var(--series)">Tool jerk</span>
+              <span class="key dash" style="--key: var(--error)">Cap</span>
+            </div>
+          </div>
+          <div id="plot-jerk"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="method">
+    <div class="dialog-head"><h2>One blended plan for every stroke</h2><button class="quiet close" type="button" aria-label="Close explanation"><svg><use href="#i-close"/></svg></button></div>
+    <p>A marker or brush pen deposits ink inversely with its speed on the paper: moving too slowly pools heavy blobs at stroke endpoints, while speeding up leaves pale dry streaks. Yet a portrait has dozens of short strokes, and stopping to lift, travel and touch down between every stroke dominates total drawing time.</p>
+    <p><b class="m-primary">Blended</b> compiles the entire drawing into a single <code>Path.blendedWaypoints</code> path and solves it in one <code>vegam.plan</code> call in the browser. A piecewise-linear <code>scale</code> on <code>toolVelocityNorm</code> holds a steady drawing speed on every pen-down span and unlocks full 750 mm/s air speed while the pen arches between strokes, while <code>toolJerkNorm</code> keeps the felt tip from chattering on direction changes.</p>
+    <p><b class="m-muted">Rest-to-rest</b> plans each stroke and pen-up move as separate stop-and-go segments—adding over 30% extra cycle time and decelerating to zero at every stroke end. <b class="m-alt">Joints only</b> omits the tool-speed cap, letting the pen surge well past the target speed and producing uneven, streaky line weight.</p>
+    <p>Draw directly on the sketch pad or upload any photo—client-side Sobel edge detection and contour tracing convert it into ordered vector strokes for the UR5 to draw live.</p>
+  </dialog>
+  <script type="module" src="main.js"></script>
+</body>
+</html>

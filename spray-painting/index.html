@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Spray paint a sedan door with a UR5 using vegam's pathDeviation corner smoothing, tool-frame speed limits, nozzle jerk limits, and exact valve timing.">
+  <meta name="description" content="Spray paint a car door with a UR5 using vegam's pathDeviation corner smoothing, tool-frame speed limits, nozzle jerk limits, and exact valve timing.">
   <title>Spray painting · vegam demos</title>
   <script src="../theme.js"></script>
   <link rel="stylesheet" href="../theme.css">
@@ -51,7 +51,7 @@
   </header>
   <main>
     <section id="viewport" aria-label="3D automotive spray painting cell">
-      <canvas id="scene" aria-label="UR5 with an automatic spray gun coating a sedan door. Drag to orbit, scroll to zoom."></canvas>
+      <canvas id="scene" aria-label="UR5 with an automatic spray gun coating a car door on a paint stand. Drag to orbit, scroll to zoom."></canvas>
       <div class="scene-info">
         <div class="eyebrow"><i class="dot" id="lamp"></i><span id="active-mode">Tool speed</span></div>
         <div id="status">Planning spray raster…</div>
@@ -144,11 +144,11 @@
 
   <dialog id="method">
     <div class="dialog-head"><h2>Uniform coating across curved panels</h2><button class="quiet close" type="button" aria-label="Close explanation"><svg><use href="#i-close"/></svg></button></div>
-    <p>A UR5 sweeps an automatic spray gun across a full-size sedan front door at a fixed <b>180 mm standoff</b>, following the curved sheet-metal profile. The gun sprays while crossing the door panel and switches off during each turnaround beyond the door edges.</p>
+    <p>A UR5 sweeps an automatic spray gun across a curved car door mounted on a paint stand at a fixed <b>180 mm standoff</b>, following the sheet-metal profile. The gun sprays while crossing the door panel and switches off during each turnaround beyond the door edges.</p>
     <p><b>Corner smoothing:</b> vegam rounds the 2D raster turnarounds using <code>pathDeviation</code> in metres (adjust the <b>Corner tolerance</b> slider and watch the turnaround loops visibly round out in 3D, shaving seconds off the cycle).</p>
     <p><b class="m-primary">Tool speed</b> combines a path-scheduled <code>toolFrameVelocity</code> cap along the pass axis (holding the exact target speed whenever the valve is open, while allowing faster off-door turnarounds) with <code>toolJerkNorm</code> at 32 m/s³ through the turns. Exact valve open/close trigger times come from <code>trajectory.timeAtPathPosition</code> at each door edge crossing.</p>
     <p><b class="m-alt">Joints only</b> slows the joint velocity limits by one global scale factor so the passes take the same total time, but linear gun speed varies with the arm's Jacobian across the door—leaving thin and thick bands—and turnarounds spike past 80 m/s³ of nozzle jerk.</p>
-    <p>Coating thickness is integrated from an elliptical Gaussian spray pattern at constant fluid flow (target 60 µm ±10%). All trajectories are verified collision-free against the sedan and platform with VAMP.</p>
+    <p>Coating thickness is integrated from an elliptical Gaussian spray pattern at constant fluid flow (target 60 µm ±10%). All trajectories are verified collision-free against the door and paint stand with VAMP.</p>
   </dialog>
   <script type="module" src="main.js"></script>
 </body>

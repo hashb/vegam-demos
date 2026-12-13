@@ -7,8 +7,92 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { TCP_OFFSET, UR5_CHAIN, linkPoses } from '../bin-picking/kinematics.js';
-import { DOOR, SEDAN, STANDOFF } from './cell.js';
+import { DOOR, STANDOFF, doorDepth } from './cell.js';
 import { COLS, ROWS, createFilm, paintPixels } from './coating.js';
+
+// Build a curved stamped automotive door outer/inner shell following doorDepth(y, z),
+// with rounded perimeter bevel and solid back thickness.
+function buildDoorSkinGeometry(yMin, yMax, zMin, zMax, segY = 44, segZ = 28) {
+  const geo = new THREE.BufferGeometry();
+  const positions = [], normals = [], indices = [];
+  const eps = 1e-3;
+  for (let iz = 0; iz <= segZ; ++iz) {
+    const z = zMin + (iz / segZ) * (zMax - zMin);
+    for (let iy = 0; iy <= segY; ++iy) {
+      const y = yMin + (iy / segY) * (yMax - yMin);
+      const x = doorDepth(y, z);
+      const dxdy = (doorDepth(y + eps, z) - doorDepth(y - eps, z)) / (2 * eps);
+      const dxdz = (doorDepth(y, z + eps) - doorDepth(y, z - eps)) / (2 * eps);
+      // Outward normal facing the spray robot (-x)
+      const nx = -1, ny = dxdy, nz = dxdz;
+      const len = Math.hypot(nx, ny, nz);
+      positions.push(x, y, z);
+      normals.push(nx / len, ny / len, nz / len);
+    }
+  }
+  const stride = segY + 1;
+  for (let iz = 0; iz < segZ; ++iz) {
+    for (let iy = 0; iy < segY; ++iy) {
+      const i0 = iz * stride + iy;
+      const i1 = i0 + 1;
+      const i2 = i0 + stride;
+      const i3 = i2 + 1;
+      indices.push(i0, i2, i1, i1, i2, i3);
+    }
+  }
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geo.setIndex(indices);
+  return geo;
+}
+
+function buildDoorShellBackGeometry(yMin, yMax, zMin, zMax, depth = 0.052, segY = 32, segZ = 20) {
+  const geo = new THREE.BufferGeometry();
+  const positions = [], indices = [];
+  const stride = segY + 1;
+  // Front perimeter ring + offset back face stitched into a closed door body.
+  // Layer 0: front face vertices (matching doorDepth); Layer 1: back face (+depth in X)
+  for (let layer = 0; layer < 2; ++layer) {
+    const off = layer * depth;
+    for (let iz = 0; iz <= segZ; ++iz) {
+      const z = zMin + (iz / segZ) * (zMax - zMin);
+      for (let iy = 0; iy <= segY; ++iy) {
+        const y = yMin + (iy / segY) * (yMax - yMin);
+        positions.push(doorDepth(y, z) + off, y, z);
+      }
+    }
+  }
+  const backOffset = (segZ + 1) * stride;
+  // Back face (+X outward)
+  for (let iz = 0; iz < segZ; ++iz) {
+    for (let iy = 0; iy < segY; ++iy) {
+      const i0 = backOffset + iz * stride + iy;
+      const i1 = i0 + 1, i2 = i0 + stride, i3 = i2 + 1;
+      indices.push(i0, i1, i2, i1, i3, i2);
+    }
+  }
+  // Stitch 4 perimeter walls
+  const addQuad = (a, b, c, d) => indices.push(a, b, c, a, c, d);
+  for (let iy = 0; iy < segY; ++iy) {
+    // Bottom edge (iz = 0)
+    addQuad(iy, iy + 1, backOffset + iy + 1, backOffset + iy);
+    // Top edge (iz = segZ)
+    const t = segZ * stride + iy;
+    addQuad(t + 1, t, backOffset + t, backOffset + t + 1);
+  }
+  for (let iz = 0; iz < segZ; ++iz) {
+    // Rear edge (iy = 0)
+    const r0 = iz * stride, r1 = (iz + 1) * stride;
+    addQuad(r1, r0, backOffset + r0, backOffset + r1);
+    // Front edge (iy = segY)
+    const f0 = iz * stride + segY, f1 = (iz + 1) * stride + segY;
+    addQuad(f0, f1, backOffset + f1, backOffset + f0);
+  }
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
 
 export async function createScene(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -33,9 +117,9 @@ export async function createScene(canvas) {
   orbit.minDistance = 0.52;
   orbit.maxDistance = 8;
   function setView(close = false) {
-    orbit.target.set(close ? 0.84 : 1.02, close ? 0 : 0.22, close ? DOOR.z : 0.94);
-    if (close) camera.position.set(-0.22, -0.96, 1.44);
-    else camera.position.set(-2.65, -3.55, 2.38);
+    orbit.target.set(close ? 0.88 : 0.46, 0, close ? DOOR.z + 0.04 : 1.06);
+    if (close) camera.position.set(-0.22, -0.96, 1.36);
+    else camera.position.set(-0.88, -1.68, 1.56);
     orbit.update();
   }
   setView();
@@ -87,60 +171,94 @@ export async function createScene(canvas) {
     new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p))), 36, radius, 10),
     mat, [0, 0, 0]);
 
-  // The car is held on a low platform with the front door at nozzle height.
-  box(scene, [2.35, 5.12, 0.19], enamel, [SEDAN.x, SEDAN.y, SEDAN.lift - 0.10], 0.035);
-  for (const x of [SEDAN.x - 0.86, SEDAN.x + 0.86]) {
-    box(scene, [0.46, 4.95, 0.024], jaw, [x, SEDAN.y, SEDAN.lift - 0.01]);
-    for (const y of [SEDAN.y - 1.64, SEDAN.y + 1.64]) {
-      box(scene, [0.25, 0.15, 0.19], steel, [x, y, 0.105]);
+  // Standalone curved car door mounted on an automotive paint-booth buck/stand.
+  const yMin = -0.46, yMax = 0.44, zMin = 0.74, zMax = 1.34;
+  const rubber = material(0x1f2830, 0.08, 0.72);
+  const chrome = material(0xdce2e8, 0.85, 0.20);
+  const primer = new THREE.MeshStandardMaterial({ color: 0xd6dce2, metalness: 0.26, roughness: 0.30 });
+  const doorInnerMat = new THREE.MeshStandardMaterial({ color: 0xbac3cc, metalness: 0.34, roughness: 0.44 });
+
+  // Rolling automotive door paint stand behind the door (clear of spray face)
+  const standX = 1.04;
+  for (const y of [-0.30, 0.30]) {
+    box(scene, [0.54, 0.055, 0.048], enamel, [standX + 0.08, y, 0.072], 0.006);
+    for (const dx of [-0.14, 0.30]) {
+      cylinder(scene, 0.026, 0.024, rubber, [standX + dx, y, 0.026], 24).rotation.x = Math.PI / 2;
+      box(scene, [0.032, 0.036, 0.030], steel, [standX + dx, y, 0.042], 0.003);
+    }
+    box(scene, [0.046, 0.046, 1.12], alloy, [standX + 0.08, y, 0.65], 0.004);
+    box(scene, [0.048, 0.048, 0.010], black, [standX + 0.08, y, 1.215], 0.002);
+    // Horizontal mounting brackets gripping the inner door frame from behind
+    for (const hz of [0.86, 1.18]) {
+      box(scene, [0.11, 0.034, 0.036], steel, [standX + 0.015, y, hz], 0.003);
     }
   }
+  for (const hz of [0.22, 0.86, 1.18]) {
+    box(scene, [0.038, 0.64, 0.038], enamel, [standX + 0.08, 0, hz], 0.004);
+  }
+
+  // Sculpted car door outer skin with real-time coating deposit shader
   const pixels = new Uint8Array(COLS * ROWS * 4);
   const texture = new THREE.DataTexture(pixels, COLS, ROWS);
   texture.flipY = true;
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.magFilter = texture.minFilter = THREE.LinearFilter;
   const heatmap = { value: false };
-  const loader = new GLTFLoader();
-  const [assets, { scene: sedan }] = await Promise.all([
-    Promise.all(UR5_CHAIN.map(({ link }) => loader.loadAsync(`../assets/ur5/${link}.glb`))),
-    loader.loadAsync('../assets/automotive/sedan.glb'),
-  ]);
-  sedan.position.set(SEDAN.x, SEDAN.y, SEDAN.lift);
-  const axes = new THREE.Matrix4().makeBasis(
-    new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0),
-  );
-  sedan.setRotationFromMatrix(axes);
-  sedan.traverse(o => {
-    if (!o.isMesh) return;
-    o.castShadow = o.receiveShadow = true;
-    if (!o.name.startsWith('Watertight_14-station_body_shell') || o.material.name !== 'paint') return;
-    o.material = o.material.clone();
-    // Use the original body triangles. Project the raster into the actual
-    // door surface so door curvature, trim and reflections stay visible.
-    o.material.onBeforeCompile = shader => {
-      shader.uniforms.coating = { value: texture };
-      shader.uniforms.heatmap = heatmap;
-      shader.vertexShader = 'varying vec3 coatingPoint;\n' + shader.vertexShader.replace(
-        '#include <begin_vertex>',
-        '#include <begin_vertex>\ncoatingPoint = (modelMatrix * vec4(transformed, 1.0)).xyz;',
-      );
-      shader.fragmentShader = 'uniform sampler2D coating; uniform bool heatmap; varying vec3 coatingPoint;\n' +
-        shader.fragmentShader.replace('#include <map_fragment>', `
-          #include <map_fragment>
-          vec2 uvCoating = vec2(0.5 - coatingPoint.y / ${DOOR.width.toFixed(6)},
-            0.5 + (coatingPoint.z - ${DOOR.z.toFixed(6)}) / ${DOOR.height.toFixed(6)});
-          if (coatingPoint.x < 1.02 && all(greaterThanEqual(uvCoating, vec2(0.0))) &&
-              all(lessThanEqual(uvCoating, vec2(1.0)))) {
-            vec4 deposit = texture2D(coating, uvCoating);
-            float distanceToEdge = min(min(uvCoating.x, uvCoating.y), min(1.0 - uvCoating.x, 1.0 - uvCoating.y));
-            float edge = heatmap ? 1.0 : smoothstep(0.0, 0.055, distanceToEdge);
-            diffuseColor.rgb = mix(diffuseColor.rgb, deposit.rgb, edge * deposit.a);
-          }
-        `);
-    };
+
+  const skinMat = primer.clone();
+  skinMat.onBeforeCompile = shader => {
+    shader.uniforms.coating = { value: texture };
+    shader.uniforms.heatmap = heatmap;
+    shader.vertexShader = 'varying vec3 coatingPoint;\n' + shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      '#include <begin_vertex>\ncoatingPoint = (modelMatrix * vec4(transformed, 1.0)).xyz;',
+    );
+    shader.fragmentShader = 'uniform sampler2D coating; uniform bool heatmap; varying vec3 coatingPoint;\n' +
+      shader.fragmentShader.replace('#include <map_fragment>', `
+        #include <map_fragment>
+        vec2 uvCoating = vec2(0.5 - coatingPoint.y / ${DOOR.width.toFixed(6)},
+          0.5 + (coatingPoint.z - ${DOOR.z.toFixed(6)}) / ${DOOR.height.toFixed(6)});
+        if (all(greaterThanEqual(uvCoating, vec2(0.0))) && all(lessThanEqual(uvCoating, vec2(1.0)))) {
+          vec4 deposit = texture2D(coating, uvCoating);
+          float distanceToEdge = min(min(uvCoating.x, uvCoating.y), min(1.0 - uvCoating.x, 1.0 - uvCoating.y));
+          float edge = heatmap ? 1.0 : smoothstep(0.0, 0.055, distanceToEdge);
+          diffuseColor.rgb = mix(diffuseColor.rgb, deposit.rgb, edge * deposit.a);
+        }
+      `);
+  };
+  const doorSkin = mesh(scene, buildDoorSkinGeometry(yMin, yMax, zMin, zMax), skinMat, [0, 0, 0]);
+  doorSkin.receiveShadow = true;
+  mesh(scene, buildDoorShellBackGeometry(yMin, yMax, zMin, zMax, 0.052), doorInnerMat, [0, 0, 0]);
+
+  // Satin black window beltline weatherstrip at top of lower door body
+  const beltPts = Array.from({ length: 18 }, (_, i) => {
+    const y = yMin + (i / 17) * (yMax - yMin);
+    return [doorDepth(y, zMax) + 0.002, y, zMax + 0.004];
   });
-  scene.add(sedan);
+  tube(scene, beltPts, 0.009, rubber);
+
+  // Swept automotive upper window sash frame (hollow B-pillar, roof arch, raked A-pillar)
+  const xTop = y => doorDepth(y, zMax) + 0.016;
+  const sashPts = [
+    [xTop(yMin) + 0.004, yMin + 0.012, zMax],
+    [xTop(yMin) + 0.024, yMin + 0.018, 1.50],
+    [xTop(yMin) + 0.068, yMin + 0.025, 1.66],
+    [xTop(-0.18) + 0.088, -0.18, 1.70],
+    [xTop(0.08) + 0.085, 0.08, 1.66],
+    [xTop(0.28) + 0.048, 0.28, 1.51],
+    [xTop(yMax) + 0.004, yMax - 0.012, zMax],
+  ];
+  tube(scene, sashPts, 0.015, primer);
+  // Subtle inner window gasket bead along the sash
+  tube(scene, sashPts.map(([px, py, pz]) => [px - 0.006, py * 0.96, pz - 0.008]), 0.006, rubber);
+
+  // Flush exterior door handle near rear upper edge (outside the painted rectangle)
+  const hy = -0.355, hz = 1.225, hx = doorDepth(hy, hz);
+  box(scene, [0.014, 0.115, 0.028], rubber, [hx - 0.001, hy, hz], 0.005);
+  box(scene, [0.018, 0.105, 0.016], chrome, [hx - 0.011, hy, hz], 0.005);
+
+  const loader = new GLTFLoader();
+  const assets = await Promise.all(UR5_CHAIN.map(({ link }) => loader.loadAsync(`../assets/ur5/${link}.glb`)));
   const links = assets.map(({ scene: link }) => {
     link.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
     link.matrixAutoUpdate = false;

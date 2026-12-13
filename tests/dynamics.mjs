@@ -132,6 +132,68 @@ function planWith(mass, extra = () => {}) {
   console.log(`Torque and torque-rate limits (TOPPRA3): ${r.duration.toFixed(3)} s, max limit ratio ${r.maxLimitRatio.toFixed(3)}`);
   r.trajectory.delete(); r.path.delete(); path.delete(); limits.delete();
 
+  // Process wrench torque: verify J^T F against finite differences of toolPose,
+  // and check that processTorque enforces ID + scale(s) J^T F <= limit.
+  {
+    const m = ur5();
+    const q0 = [0.3, -1.1, 1.4, -1.2, 0.8, 0.2];
+    const fTool = [15, -20, 80];
+    const mTool = [1.5, -0.8, 2.2];
+    const tauW = m.wrenchTorque(q0, fTool, mTool);
+    // Finite-difference check for the translational part (moment = 0):
+    const tauF = m.wrenchTorque(q0, fTool);
+    const T0 = m.toolPose(q0);
+    // Column-major 4x4: R * fTool
+    const fw = [
+      T0[0] * fTool[0] + T0[4] * fTool[1] + T0[8] * fTool[2],
+      T0[1] * fTool[0] + T0[5] * fTool[1] + T0[9] * fTool[2],
+      T0[2] * fTool[0] + T0[6] * fTool[1] + T0[10] * fTool[2],
+    ];
+    const eps = 1e-6;
+    for (let j = 0; j < 6; ++j) {
+      const qp = [...q0]; qp[j] += eps;
+      const qm = [...q0]; qm[j] -= eps;
+      const Tp = m.toolPose(qp), Tm = m.toolPose(qm);
+      const dp = [(Tp[12] - Tm[12]) / (2 * eps), (Tp[13] - Tm[13]) / (2 * eps), (Tp[14] - Tm[14]) / (2 * eps)];
+      const expected = dp[0] * fw[0] + dp[1] * fw[1] + dp[2] * fw[2];
+      assert.ok(Math.abs(tauF[j] - expected) < 1e-5, `wrenchTorque joint ${j}: ${tauF[j]} vs ${expected}`);
+    }
+    assert.ok(Math.abs(tauW[5] - mTool[2]) < 1e-5, `wrist_3 axial moment: ${tauW[5]} vs ${mTool[2]}`);
+
+    const pwPath = vegam.Path.blendedWaypoints(waypoints, 6, 0.1);
+    const [s0, s1] = pwPath.interval();
+    const eng = { s: [s0, 0.3 * s1, 0.35 * s1, 0.65 * s1, 0.7 * s1, s1], v: [0, 0, 1, 1, 0, 0] };
+    const lim0 = new vegam.Constraints();
+    lim0.jointVelocity(vmax);
+    lim0.jointAcceleration(amax);
+    lim0.jointTorque(m, UR5_TORQUE_LIMITS);
+    const r0 = vegam.plan(pwPath, lim0, { algorithm: 'toppra' });
+
+    const lim1 = new vegam.Constraints();
+    lim1.jointVelocity(vmax);
+    lim1.jointAcceleration(amax);
+    lim1.processTorque(m, UR5_TORQUE_LIMITS, { force: [0, 0, -90] }, eng);
+    const r1 = vegam.plan(pwPath, lim1, { algorithm: 'toppra' });
+    assert.ok(r0.ok && r1.ok, `processTorque solve failed: ${r1.status} ${r1.message}`);
+    assert.ok(r1.maxLimitRatio <= 1.01, `processTorque ratio ${r1.maxLimitRatio}`);
+    const smp = r1.trajectory.sample(0.005);
+    const tauDyn = m.inverseDynamics(smp.q, smp.qd, smp.qdd);
+    const tauExt = m.wrenchTorque(smp.q, [0, 0, -90], null, smp.s.map((sv) => {
+      if (sv <= 0.3 * s1 || sv >= 0.7 * s1) return 0;
+      if (sv >= 0.35 * s1 && sv <= 0.65 * s1) return 1;
+      return sv < 0.35 * s1 ? (sv - 0.3 * s1) / (0.05 * s1) : (0.7 * s1 - sv) / (0.05 * s1);
+    }));
+    let peak = 0;
+    for (let i = 0; i < tauDyn.length; ++i)
+      peak = Math.max(peak, Math.abs(tauDyn[i] + tauExt[i]) / UR5_TORQUE_LIMITS[i % 6]);
+    assert.ok(peak <= 1.01, `sampled total torque ratio ${peak}`);
+    assert.ok(r1.duration > r0.duration, `processTorque duration ${r1.duration} <= ${r0.duration}`);
+    console.log(`Process wrench torque: ${r0.duration.toFixed(3)} s (no load) -> ${r1.duration.toFixed(3)} s (90 N wrench, peak ${peak.toFixed(3)})`);
+    r0.trajectory.delete(); r0.path.delete();
+    r1.trajectory.delete(); r1.path.delete();
+    lim0.delete(); lim1.delete(); pwPath.delete(); m.delete();
+  }
+
   // A copy of the model is taken when the constraint is added.
   const c = new vegam.Constraints();
   model.setPayload(0, [0, 0, 0]);

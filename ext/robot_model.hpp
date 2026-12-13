@@ -226,6 +226,37 @@ class RobotModel {
     return J;
   }
 
+  // 6xN spatial Jacobian at the tool origin in world axes (linear, angular).
+  MatrixX toolSpatialJacobian(const VectorX& q) const {
+    const Vec3 tip = toolPose(q).p;
+    MatrixX J(6, dof());
+    Transform parent;
+    for (int i = 0; i < dof(); ++i) {
+      const Body& body = m_bodies[i];
+      const Transform joint = parent * body.origin;
+      const Vec3 axis = joint.R * body.axis;
+      if (body.type == JointType::Revolute) {
+        J.col(i).head<3>() = axis.cross(tip - joint.p);
+        J.col(i).tail<3>() = axis;
+      } else {
+        J.col(i).head<3>() = axis;
+        J.col(i).tail<3>().setZero();
+      }
+      parent = parent * jointTransform(i, q[i]);
+    }
+    return J;
+  }
+
+  // Joint torques J^T F required to exert a tool-frame wrench (force, moment)
+  // at the tool origin against the workpiece.
+  VectorX wrenchTorque(const VectorX& q, const Vec3& forceTool, const Vec3& momentTool) const {
+    const Mat3 R = toolPose(q).R;
+    Eigen::Matrix<double, 6, 1> wrench;
+    wrench.head<3>() = R * forceTool;
+    wrench.tail<3>() = R * momentTool;
+    return toolSpatialJacobian(q).transpose() * wrench;
+  }
+
   // Motion of the tool frame (in the tool frame), with the acceleration of
   // its origin minus gravity.
   FrameMotion toolMotion(const VectorX& q, const VectorX& qd, const VectorX& qdd) const {

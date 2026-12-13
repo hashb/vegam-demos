@@ -9,8 +9,9 @@ import { createFilm, COLS, ROWS } from '../spray-painting/coating.js';
 
 const planner = createSprayPlanner(await createVegam());
 const { env, valid } = createVampCollision(await createVamp(), [
-  { c: [1.82, 0.55, 0.90], h: [0.94, 2.40, 0.49] },
-  { c: [1.82, 0.55, 0.29], h: [1.175, 2.56, 0.11] },
+  // Curved car door body + upper sash and rolling paint stand behind it
+  { c: [0.94, -0.01, 1.04], h: [0.035, 0.45, 0.30] },
+  { c: [1.12, 0.0, 0.61], h: [0.27, 0.34, 0.61] },
 ]);
 try {
   const { controlled, joint } = planner.plan();
@@ -27,7 +28,7 @@ try {
     }
     for (let i = 0; i < move.t.length; ++i) {
       const q = move.q.subarray(i * 6, i * 6 + 6);
-      assert.ok(valid(q), 'UR5 clearance from car and platform');
+      assert.ok(valid(q), 'UR5 clearance from door and paint stand');
       const spraying = move.passes.some(([a, b]) => move.t[i] >= a && move.t[i] <= b);
       const edgeDistance = Math.abs(move.xyz[3 * i + 1]) - DOOR.width / 2;
       assert.ok(spraying ? edgeDistance <= 1e-5 : edgeDistance >= -1e-5);

@@ -181,12 +181,12 @@ or scrub the timeline to see how the compliance ellipsoid changes.
 </td>
 </tr>
 <tr>
-<td width="42%" valign="top"><a href="https://hashb.github.io/vegam-demos/spray-painting/"><img src="docs/previews/spray-painting.webp" alt="UR5 spray painting a sedan door"></a></td>
+<td width="42%" valign="top"><a href="https://hashb.github.io/vegam-demos/spray-painting/"><img src="docs/previews/spray-painting.webp" alt="UR5 spray painting a curved car door on a paint stand"></a></td>
 <td valign="top">
 
 ### Spray painting
 
-[Spray paint a sedan door](https://hashb.github.io/vegam-demos/spray-painting/) with
+[Spray paint a car door](https://hashb.github.io/vegam-demos/spray-painting/) with
 a UR5. Compare joint limits alone with a tool-frame speed limit across
 the door and a nozzle jerk limit through the turns. The valve opens and closes
 at the planned times when the nozzle crosses the edges of the spray area.
@@ -213,18 +213,71 @@ show camera blur and tool jerk against their limits.
 
 </td>
 </tr>
+<tr>
+<td width="42%" valign="top"><a href="https://hashb.github.io/vegam-demos/robot-drawing/"><img src="docs/previews/robot-drawing.webp" alt="UR5 drawing a portrait on a tilted drafting easel"></a></td>
+<td valign="top">
+
+### Robot drawing
+
+[Draw a portrait, sketch, or uploaded photo](https://hashb.github.io/vegam-demos/robot-drawing/)
+with a UR5 on a tilted easel. Sketch directly in the browser or upload an
+image (client-side Sobel edge detection traces it into vector strokes).
+
+Compare **Blended** (one `Path.blendedWaypoints` solve with path-varying pen
+speed on paper, fast pen-up arches, and `ToolJerkNorm` anti-chatter),
+**Rest-to-rest** (stopping to lift and lower between every stroke), and
+**Joints only** (no pen-speed cap). Ink weight varies with actual pen speed so
+uneven motion shows up directly on the board.
+
+</td>
+</tr>
+<tr>
+<td width="42%" valign="top"><a href="https://hashb.github.io/vegam-demos/hole-drilling/"><img src="docs/previews/hole-drilling.webp" alt="UR5 drilling rivet holes in a curved aircraft fuselage skin"></a></td>
+<td valign="top">
+
+### Hole drilling
+
+[Drill a rivet grid](https://hashb.github.io/vegam-demos/hole-drilling/)
+across a curved aircraft fuselage skin with a UR5. Tool-frame velocity limits
+hold a steady plunge feed along the changing surface normal with minimal
+lateral motion, while the process wrench extension enforces
+`τ = ID(q, q̇, q̈) + J(q)ᵀ F(s)` under axial drill thrust.
+
+Compare **Blended** against **Rest-to-rest** and **Joints only**, adjust
+thrust force, plunge feed, and hole count, and inspect total vs per-hole cycle
+time and peak joint torque during plunges.
+
+</td>
+</tr>
+<tr>
+<td width="42%" valign="top"><a href="https://hashb.github.io/vegam-demos/two-robot-sync/"><img src="docs/previews/two-robot-sync.webp" alt="Two UR5 arms transferring a rigid composite panel together"></a></td>
+<td valign="top">
+
+### Two-robot sync
+
+[Carry a rigid composite panel with two UR5 arms](https://hashb.github.io/vegam-demos/two-robot-sync/)
+over a center fixture. Compare four coordination strategies:
+
+- **Coupled 12-DOF**: one 12-joint blended path so both arms share `s(t)` continuously.
+- **Step-synced**: per-segment `duration` stretching so every sync waypoint lines up via `timeAtPathPosition`.
+- **End-synced**: overall `duration` stretching so both start and arrive together while drifting mid-transfer.
+- **Independent**: unsynced time-optimal plans that visibly strain and tear the shared panel.
+
+</td>
+</tr>
 </table>
 
 ## Layout
 
 - `adhesive-dispensing/`, `bin-picking/`, `palletizing/`, `arc-welding/`,
   `inspection/`, `machine-tending/`, `lab-transport/`, `robot-milling/`,
-  `spray-painting/`, `motion-control-filming/`: the demos. The planners run
+  `spray-painting/`, `motion-control-filming/`, `robot-drawing/`,
+  `hole-drilling/`, `two-robot-sync/`: the demos. The planners run
   in web workers and in Node.js.
 - `shared/`: shared demo layout styles and uPlot chart helpers.
 - `ext/`: C++ extensions built into the vegam module without changing vegam
-  (dynamics, torque limits, suction grip, tool-frame limits, image-space
-  velocity, tray friction, tool deflection). See [`ext/README.md`](ext/README.md).
+  (dynamics, torque limits, process wrench, suction grip, tool-frame limits,
+  image-space velocity, tray friction, tool deflection). See [`ext/README.md`](ext/README.md).
 - `wasm/`: prebuilt vegam and VAMP modules. See [`wasm/README.md`](wasm/README.md).
 - `assets/`: GLB meshes of the robots, workpieces and items.
 - `scripts/`: rebuild the WebAssembly modules and convert the meshes.

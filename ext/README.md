@@ -183,6 +183,19 @@ The limit holds at gridpoints: a window narrower than the grid spacing can
 fall between them. The demo puts a gridpoint at each capture and several
 across each window.
 
+## Process wrench (`process_wrench.hpp`)
+
+`limits.processTorque(model, limit, { force, moment }, engagement)` subclasses
+`vegam::constraint::JointTorque` to add an external tool-frame wrench applied
+by the robot against the workpiece along the path:
+
+`τ = ID(q, q̇, q̈) + engagement(s) · J(q)ᵀ R(q) [force; moment]`.
+
+Because the wrench depends only on `q(s)` and `s`, it adds directly to the
+static torque term `c(s)` at every solver gridpoint without modifying vegam.
+`model.wrenchTorque(q, force, moment?, engagement?)` evaluates the same
+`J(q)ᵀ F` term in JavaScript for plotting and verification.
+
 ## Why include `bindings/wasm.cpp`
 
 vegam's bindings keep their helpers (`ConstraintsJS`, `toVector`,
@@ -240,5 +253,8 @@ cmake --build build/ext   # writes build/ext/wasm/vegam.{js,wasm}
   speed cap slower and blurred where the camera pans, stop and go slowest).
 - `node tests/lab-transport-smoke.mjs`: tilted tray forces, friction across a
   path-dependent scale, tool jerk and estimated water spillage.
+- `node tests/drawing-smoke.mjs`, `node tests/drilling-smoke.mjs`,
+  `node tests/two-robot-smoke.mjs`: the robot drawing, hole drilling (including
+  process wrench torque) and two-robot synchronization demos.
 - `node tests/planner-smoke.mjs` and `node tests/dispensing-smoke.mjs`: the
   existing demos, unchanged.

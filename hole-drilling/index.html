@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Drill a grid of rivet holes across a curved aircraft fuselage skin with a UR5 using vegam's tool-frame feed limits and process wrench torque constraint.">
+  <title>Hole drilling · vegam demos</title>
+  <script src="../theme.js"></script>
+  <link rel="stylesheet" href="../theme.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 28'%3E%3Cpath fill='%231f5fbf' d='M0 3h8l6 13L23 3h9L14 27Z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/uplot@1.6.32/dist/uPlot.min.css">
+  <link rel="stylesheet" href="../shared/demo.css">
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
+        "uplot": "https://cdn.jsdelivr.net/npm/uplot@1.6.32/dist/uPlot.esm.js"
+      }
+    }
+  </script>
+</head>
+<body data-tone="primary">
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-5m0-3v-.3"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3.5 5v5h5M4 10a8 8 0 1 1 1.5 7"/></symbol>
+    <symbol id="i-path" viewBox="0 0 24 24"><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="6" r="2.5"/><path d="M7.5 18H16a3 3 0 0 0 0-6H8a3 3 0 0 1 0-6h8.5"/></symbol>
+    <symbol id="i-cube" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7l9-5Zm0 20V12l9-5M3 7l9 5"/></symbol>
+    <symbol id="i-focus" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="m7 4 13 8-13 8Z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14M16 5v14"/></symbol>
+    <symbol id="i-drill" viewBox="0 0 24 24"><path d="M3 8h9l3 2v4l-3 2H3Z"/><path d="M15 12h6m-4-2 2 4"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7Z"/></symbol>
+  </svg>
+  <header>
+    <a class="brand" href="../" aria-label="vegam demos">vegam</a>
+    <h1>Hole drilling</h1>
+    <button class="quiet" id="explain" type="button"><svg><use href="#i-info"/></svg><span>How it works</span></button>
+    <a class="quiet" href="https://hashb.github.io/vegam-topp3-dev/" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24"><path d="M12 6c-3-2-6-2-10-1v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1v14"/></svg><span>Docs</span>
+    </a>
+    <a class="quiet" href="https://github.com/hashb/vegam-demos" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24"><path d="m7.5 6-6 6 6 6m9-12 6 6-6 6M14 4l-4 16"/></svg><span>Source</span>
+    </a>
+    <button class="quiet" id="theme" type="button" aria-label="Change theme">
+      <svg viewBox="0 0 24 24" class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+      <svg viewBox="0 0 24 24" class="moon"><path d="M20.5 14a9 9 0 0 1-10.6-10.6A9 9 0 1 0 20.5 14Z"/></svg>
+    </button>
+  </header>
+  <main>
+    <section id="viewport" aria-label="3D aerospace drilling cell">
+      <canvas id="scene" aria-label="UR5 drilling holes in a curved aircraft skin panel. Drag to orbit, scroll to zoom."></canvas>
+      <div class="scene-info">
+        <div class="eyebrow"><i class="dot" id="lamp"></i><span id="active-mode">Blended + wrench</span></div>
+        <div id="status">Planning hole pattern…</div>
+        <div id="note"></div>
+      </div>
+      <div class="views">
+        <button id="orbit" type="button" title="Cell view" aria-label="Cell view"><svg><use href="#i-cube"/></svg></button>
+        <button id="closeup" type="button" title="Skin panel close-up" aria-label="Skin panel close-up"><svg><use href="#i-focus"/></svg></button>
+        <span></span>
+        <label title="Show toolpath and plunge zones"><input type="checkbox" id="show-path" checked aria-label="Show toolpath and plunge zones"><svg><use href="#i-path"/></svg></label>
+      </div>
+      <div class="scene-key">
+        <span class="swatch" style="--sw: var(--series)">Air transfer</span>
+        <span class="swatch" style="--sw: #d96b1f">Plunge zone (thrust active)</span>
+      </div>
+    </section>
+
+    <div id="transport">
+      <button id="pause" type="button" title="Pause (space)" aria-label="Pause" disabled><svg><use href="#i-pause"/></svg></button>
+      <select id="playback" aria-label="Playback speed" title="Playback speed">
+        <option value="1">1×</option><option value="2" selected>2×</option>
+        <option value="4">4×</option><option value="8">8×</option>
+      </select>
+      <div class="track" id="track"><div id="elapsed"></div></div>
+      <span class="clock"><b id="time">0.00</b> / <span id="duration">0.00</span> s</span>
+      <button id="restart" class="quiet" type="button" title="Restart drilling" aria-label="Restart drilling" disabled><svg><use href="#i-reset"/></svg><span>Restart</span></button>
+    </div>
+
+    <aside id="panel" aria-label="Drilling strategies and process parameters">
+      <section class="compare">
+        <h2>Planning strategy</h2>
+        <div id="modes" class="cols-3" role="group" aria-label="Planning strategy">
+          <button type="button" data-mode="blended" aria-pressed="true"><svg><use href="#i-drill"/></svg>Blended<small>wrench + feed</small></button>
+          <button type="button" data-mode="restToRest" aria-pressed="false"><svg><use href="#i-stop"/></svg>Rest-to-rest<small>stop per move</small></button>
+          <button type="button" data-mode="noWrench" aria-pressed="false"><svg><use href="#i-bolt"/></svg>Joints only<small>no process cap</small></button>
+        </div>
+        <p id="insight" role="status">Solving the drilling plan…</p>
+        <table class="cmp" aria-label="Cycle time, per-hole time, peak torque and plunge feed">
+          <thead><tr><th>Metric</th><th class="m-primary">Blended</th><th class="m-muted">Stops</th><th class="m-alt">Joints</th></tr></thead>
+          <tbody>
+            <tr><th>Total time</th><td id="t-blended">–</td><td id="t-restToRest">–</td><td id="t-noWrench">–</td></tr>
+            <tr><th>Per hole</th><td id="h-blended">–</td><td id="h-restToRest">–</td><td id="h-noWrench">–</td></tr>
+            <tr><th>Peak torque</th><td id="q-blended">–</td><td id="q-restToRest">–</td><td id="q-noWrench">–</td></tr>
+            <tr><th>Plunge feed</th><td id="f-blended">–</td><td id="f-restToRest">–</td><td id="f-noWrench">–</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <form id="settings">
+        <h2>Drilling process<button type="reset" class="quiet"><svg><use href="#i-reset"/></svg>Reset</button></h2>
+        <div class="pattern-picker" id="patterns" role="group" aria-label="Hole pattern">
+          <button type="button" data-pattern="16" aria-pressed="false">16 holes</button>
+          <button type="button" data-pattern="24" aria-pressed="true">24 holes</button>
+          <button type="button" data-pattern="32" aria-pressed="false">32 holes</button>
+        </div>
+        <label class="slider">Thrust force <input id="thrustForce" type="range" step="5"><output id="thrustForce-value" for="thrustForce"></output></label>
+        <label class="slider">Plunge feed <input id="plungeFeed" type="range" step="2"><output id="plungeFeed-value" for="plungeFeed"></output></label>
+        <label class="switch">Tool deflection cap<input type="checkbox" id="deflectionCap"></label>
+        <p class="foot">UR5 · tool-frame feed · τ = ID + Jᵀ F process wrench · 4 ms ticks · WebAssembly</p>
+      </form>
+    </aside>
+
+    <section id="plots" aria-label="Motor torque and drill-axis feed telemetry">
+      <div class="plot-row">
+        <div>
+          <div class="plot-head">
+            <h2>Peak joint torque <small>% of UR5 limit · shaded = plunge</small></h2>
+            <div class="legend">
+              <span class="key" style="--key: var(--series)">Total (ID + JᵀF)</span>
+              <span class="key" style="--key: var(--warn)">Thrust JᵀF</span>
+              <span class="key dash" style="--key: var(--error)">100% limit</span>
+            </div>
+          </div>
+          <div id="plot-torque"></div>
+        </div>
+        <div>
+          <div class="plot-head">
+            <h2>Drill-axis feed <small>mm/s along local tool Z</small></h2>
+            <div class="legend">
+              <span class="key" style="--key: var(--series)">Axial velocity</span>
+              <span class="key dash" style="--key: var(--sharp)">Feed cap</span>
+            </div>
+          </div>
+          <div id="plot-feed"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="method">
+    <div class="dialog-head"><h2>Fast moves between holes, controlled plunge under thrust</h2><button class="quiet close" type="button" aria-label="Close explanation"><svg><use href="#i-close"/></svg></button></div>
+    <p>An aircraft fuselage section contains hundreds of rivet holes oriented along a continuously changing surface normal. Stopping between every approach, plunge, retract and hole-to-hole hop dominates cycle time, while each plunge demands a slow, straight axial feed with zero sideways motion under heavy axial thrust.</p>
+    <p><b class="m-primary">Blended</b> plans the entire curved rivet grid in a single <code>Path.blendedWaypoints</code> solve rounded to <code>4 ms</code> controller ticks. <code>limits.toolFrameVelocity</code> caps local tool Z to the plunge feed and lateral X/Y to 8 mm/s wherever the drill points on the curved skin, while unlocking 850 mm/s transfers between holes. Simultaneously, our C++ extension (<code>ext/process_wrench.hpp</code>) enforces <code>τ = ID(q, q̇, q̈) + J(q)ᵀ F(s)</code> so motor torques stay inside the UR5 rated envelope even as thrust force climbs.</p>
+    <p><b class="m-muted">Rest-to-rest</b> enforces the exact same feed and thrust limits but stops to zero velocity at every approach, bottom and retract—costing over 30% extra time per hole. <b class="m-alt">Joints only</b> omits the tool-frame feed cap and process wrench, slamming the drill bit into the panel over 10× too fast and overloading joint torque past 120%.</p>
+  </dialog>
+  <script type="module" src="main.js"></script>
+</body>
+</html>

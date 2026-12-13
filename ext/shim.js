@@ -36,6 +36,11 @@ const installVegamExt = () => {
     this._setPayload(mass, opt(com), opt(inertia));
     return this;
   };
+  // Joint torques J^T F for a tool-frame force (3) and optional moment (3),
+  // optionally scaled per sample by `engagement`.
+  R.wrenchTorque = function (q, force, moment, engagement) {
+    return this._wrenchTorque(q, opt(force), opt(moment), opt(engagement));
+  };
   // From an array of joints { type, xyz, rpy, axis, inertial }; `type` is
   // 'fixed', 'revolute' or 'prismatic' (default: revolute with an axis, fixed without).
   M.RobotModel.fromChain = function (chain) {
@@ -108,6 +113,14 @@ const installVegamExt = () => {
   };
   C.cuttingTorque = function (cutter, limit, engagement) {
     M.ext_cuttingTorque(this, cutter, limit, opt(engagement));
+  };
+  // Joint torque limits with an external tool-frame process wrench
+  // `{ force: [fx, fy, fz], moment?: [mx, my, mz] }` scaled along the path by
+  // `engagement` ({ s, v }, 0 in air).
+  C.processTorque = function (model, limit, wrench, engagement) {
+    const f = Array.isArray(wrench) ? wrench : wrench?.force;
+    const m = Array.isArray(wrench) ? null : wrench?.moment;
+    M.ext_processTorque(this, model, limit, opt(f), opt(m), opt(engagement));
   };
 };
 if (Module.RobotModel) installVegamExt();

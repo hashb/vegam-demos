@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Coordinate two UR5 arms carrying a rigid composite panel using vegam's duration stretching, step-by-step sync points and coupled 12-DOF planning.">
+  <title>Two-robot sync · vegam demos</title>
+  <script src="../theme.js"></script>
+  <link rel="stylesheet" href="../theme.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 28'%3E%3Cpath fill='%231f5fbf' d='M0 3h8l6 13L23 3h9L14 27Z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/uplot@1.6.32/dist/uPlot.min.css">
+  <link rel="stylesheet" href="../shared/demo.css">
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
+        "uplot": "https://cdn.jsdelivr.net/npm/uplot@1.6.32/dist/uPlot.esm.js"
+      }
+    }
+  </script>
+</head>
+<body data-tone="primary">
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-5m0-3v-.3"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3.5 5v5h5M4 10a8 8 0 1 1 1.5 7"/></symbol>
+    <symbol id="i-path" viewBox="0 0 24 24"><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="6" r="2.5"/><path d="M7.5 18H16a3 3 0 0 0 0-6H8a3 3 0 0 1 0-6h8.5"/></symbol>
+    <symbol id="i-cube" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7l9-5Zm0 20V12l9-5M3 7l9 5"/></symbol>
+    <symbol id="i-top" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="m7 4 13 8-13 8Z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14M16 5v14"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5"/></symbol>
+    <symbol id="i-steps" viewBox="0 0 24 24"><path d="M4 18h4v-4h4v-4h4V6h4"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 20V4h11l-2 4 2 4H5"/></symbol>
+    <symbol id="i-split" viewBox="0 0 24 24"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></symbol>
+  </svg>
+  <header>
+    <a class="brand" href="../" aria-label="vegam demos">vegam</a>
+    <h1>Two-robot sync</h1>
+    <button class="quiet" id="explain" type="button"><svg><use href="#i-info"/></svg><span>How it works</span></button>
+    <a class="quiet" href="https://hashb.github.io/vegam-topp3-dev/" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24"><path d="M12 6c-3-2-6-2-10-1v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1v14"/></svg><span>Docs</span>
+    </a>
+    <a class="quiet" href="https://github.com/hashb/vegam-demos" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24"><path d="m7.5 6-6 6 6 6m9-12 6 6-6 6M14 4l-4 16"/></svg><span>Source</span>
+    </a>
+    <button class="quiet" id="theme" type="button" aria-label="Change theme">
+      <svg viewBox="0 0 24 24" class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+      <svg viewBox="0 0 24 24" class="moon"><path d="M20.5 14a9 9 0 0 1-10.6-10.6A9 9 0 1 0 20.5 14Z"/></svg>
+    </button>
+  </header>
+  <main>
+    <section id="viewport" aria-label="3D dual-robot cell">
+      <canvas id="scene" aria-label="Two UR5 arms carrying a composite panel together. Drag to orbit, scroll to zoom."></canvas>
+      <div class="scene-info">
+        <div class="eyebrow"><i class="dot" id="lamp"></i><span id="active-mode">Coupled 12-DOF</span></div>
+        <div id="status">Planning dual-arm transfer…</div>
+        <div id="note"></div>
+      </div>
+      <div class="views">
+        <button id="orbit" type="button" title="Cell view" aria-label="Cell view"><svg><use href="#i-cube"/></svg></button>
+        <button id="overhead" type="button" title="Overhead view" aria-label="Overhead view"><svg><use href="#i-top"/></svg></button>
+        <span></span>
+        <label title="Show arm toolpaths and sync waypoints"><input type="checkbox" id="show-path" checked aria-label="Show arm toolpaths and sync waypoints"><svg><use href="#i-path"/></svg></label>
+      </div>
+      <div class="scene-key">
+        <span class="swatch" style="--sw: #1f5fbf">Arm A (left)</span>
+        <span class="swatch" style="--sw: #167e79">Arm B (right)</span>
+        <span class="swatch" style="--sw: #e03b3b">Panel strain (&gt; 8 mm)</span>
+      </div>
+    </section>
+
+    <div id="transport">
+      <button id="pause" type="button" title="Pause (space)" aria-label="Pause" disabled><svg><use href="#i-pause"/></svg></button>
+      <select id="playback" aria-label="Playback speed" title="Playback speed">
+        <option value="0.25">0.25×</option><option value="0.5" selected>0.5×</option>
+        <option value="1">1×</option><option value="2">2×</option>
+      </select>
+      <div class="track" id="track"><div id="elapsed"></div></div>
+      <span class="clock"><b id="time">0.00</b> / <span id="duration">0.00</span> s</span>
+      <button id="restart" class="quiet" type="button" title="Restart transfer" aria-label="Restart transfer" disabled><svg><use href="#i-reset"/></svg><span>Restart</span></button>
+    </div>
+
+    <aside id="panel" aria-label="Synchronization modes and dual-arm settings">
+      <section class="compare">
+        <h2>Synchronization</h2>
+        <div id="modes" role="group" aria-label="Synchronization mode">
+          <button type="button" data-mode="coupled" aria-pressed="true"><svg><use href="#i-link"/></svg>Coupled 12-DOF<small>continuous lockstep</small></button>
+          <button type="button" data-mode="stepSynced" aria-pressed="false"><svg><use href="#i-steps"/></svg>Step-synced<small>duration / segment</small></button>
+          <button type="button" data-mode="endSynced" aria-pressed="false"><svg><use href="#i-flag"/></svg>End-synced<small>duration overall</small></button>
+          <button type="button" data-mode="independent" aria-pressed="false"><svg><use href="#i-split"/></svg>Independent<small>unsynced arms</small></button>
+        </div>
+        <p id="insight" role="status">Solving both UR5 trajectories…</p>
+        <table class="cmp" aria-label="Cycle time, arrival gap, peak panel error and sync skew">
+          <thead>
+            <tr>
+              <th>Metric</th>
+              <th class="m-primary">12-DOF</th>
+              <th class="m-teal">Step</th>
+              <th class="m-muted">End</th>
+              <th class="m-alt">Indep.</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><th>Cycle</th><td id="t-coupled">–</td><td id="t-stepSynced">–</td><td id="t-endSynced">–</td><td id="t-independent">–</td></tr>
+            <tr><th>End gap</th><td id="g-coupled">–</td><td id="g-stepSynced">–</td><td id="g-endSynced">–</td><td id="g-independent">–</td></tr>
+            <tr><th>Span err</th><td id="e-coupled">–</td><td id="e-stepSynced">–</td><td id="e-endSynced">–</td><td id="e-independent">–</td></tr>
+            <tr><th>WP skew</th><td id="k-coupled">–</td><td id="k-stepSynced">–</td><td id="k-endSynced">–</td><td id="k-independent">–</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <form id="settings">
+        <h2>Cell parameters<button type="reset" class="quiet"><svg><use href="#i-reset"/></svg>Reset</button></h2>
+        <label class="slider">Arm B speed <input id="armBSpeed" type="range" step="5"><output id="armBSpeed-value" for="armBSpeed"></output></label>
+        <label class="slider">Corner blend <input id="blend" type="range" step="0.005"><output id="blend-value" for="blend"></output></label>
+        <div class="sync-list" id="sync-list" aria-label="Per-segment sync durations"></div>
+        <p class="foot">2 × UR5 · vegam duration scaling · timeAtPathPosition · 12-DOF TOPPRA3 · WebAssembly</p>
+      </form>
+    </aside>
+
+    <section id="plots" aria-label="Dual-arm progress timeline and panel span error">
+      <div class="plot-row">
+        <div>
+          <div class="plot-head">
+            <h2>Dual-arm timeline <small>path progress % · dashed = sync points</small></h2>
+            <div class="legend">
+              <span class="key" style="--key: var(--vegam)">Arm A</span>
+              <span class="key" style="--key: var(--return)">Arm B</span>
+            </div>
+          </div>
+          <div id="plot-timeline"></div>
+        </div>
+        <div>
+          <div class="plot-head">
+            <h2>Panel separation error <small>mm · |‖p_B − p_A‖ − 800 mm|</small></h2>
+            <div class="legend">
+              <span class="key" style="--key: var(--series)">Span error</span>
+              <span class="key dash" style="--key: var(--error)">5 mm limit</span>
+            </div>
+          </div>
+          <div id="plot-error"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="method">
+    <div class="dialog-head"><h2>Keeping two arms in step without hand-tuning limits</h2><button class="quiet close" type="button" aria-label="Close explanation"><svg><use href="#i-close"/></svg></button></div>
+    <p>When two UR5 arms lift, bank and transfer a rigid composite wing panel together, kinematic asymmetry (and any difference in speed limits between the arms) means one arm finishes segments faster than the other. Manually dialing joint speed sliders until both arms arrive together is fragile and breaks whenever the path or payload changes.</p>
+    <p><b class="m-alt">Independent</b> runs each arm time-optimally on its own: Arm A finishes ahead of Arm B, and mid-transfer their grippers pull over 60 mm out of alignment—visibly tearing the shared panel.</p>
+    <p><b class="m-muted">End-synced</b> plans each arm time-optimally, then stretches the faster arm to <code>max(T_A, T_B)</code> with vegam's <code>duration</code> option. Both arms start and finish together, yet intermediate waypoints still drift apart by hundreds of milliseconds because different segments bottleneck different arms.</p>
+    <p><b class="m-teal">Step-synced</b> plans each segment pair independently, takes <code>T_k = max(T_A,k, T_B,k)</code>, and stretches the faster arm with <code>duration</code> so every sync waypoint lines up cleanly via <code>timeAtPathPosition</code>.</p>
+    <p><b class="m-primary">Coupled 12-DOF</b> stacks both arms into a single 12-joint blended path (<code>Path.blendedWaypoints(flat, 12, blend)</code>) with combined limits. Both arms share one path parameter <code>s(t)</code> continuously—staying locked within ~1.3 mm across the entire smooth transfer without stopping at intermediate waypoints.</p>
+  </dialog>
+  <script type="module" src="main.js"></script>
+</body>
+</html>

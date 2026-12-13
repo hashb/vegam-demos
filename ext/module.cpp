@@ -18,6 +18,7 @@
 #include "image_velocity.hpp"
 #include "tray_friction.hpp"
 #include "tool_deflection.hpp"
+#include "process_wrench.hpp"
 
 namespace {
 
@@ -130,6 +131,25 @@ em::val toolPose(const RobotModel& model, const em::val& q) {
   for (int r = 0; r < 3; ++r) m[12 + r] = T.p[r];
   m[15] = 1;
   return toFloat64Array(m);
+}
+
+// Joint torques J^T F for one or many samples (flat q, dof per sample), given a
+// tool-frame force (3) and optional moment (3), optionally scaled per sample.
+em::val wrenchTorque(const RobotModel& model, const em::val& q, const em::val& force,
+                     const em::val& moment, const em::val& engagement) {
+  const int n = model.dof();
+  const Vectors Q = toRows(q, n);
+  const Vec3 f = toVec3(force, "force");
+  const Vec3 m = toVec3(moment, "moment");
+  const Vector E = perJoint(engagement, static_cast<int>(Q.size()), "engagement");
+  std::vector<double> out(Q.size() * static_cast<std::size_t>(n), 0.0);
+  for (std::size_t k = 0; k < Q.size(); ++k) {
+    const double w = E.size() ? E[static_cast<Eigen::Index>(k)] : 1.0;
+    if (w == 0) continue;
+    const Vector tau = w * model.wrenchTorque(Q[k], f, m);
+    std::copy(tau.data(), tau.data() + n, out.begin() + static_cast<std::ptrdiff_t>(k * n));
+  }
+  return toFloat64Array(out);
 }
 
 // ---------------------------------------------------------------------------
@@ -480,6 +500,16 @@ void cuttingTorque(ConstraintsJS& limits, const CutterPtr& cutter, const em::val
   limits.items.push_back(std::make_shared<vegam_ext::CuttingTorque>(cutter, lower, upper, piecewiseLinear(engagement)));
 }
 
+void processTorque(ConstraintsJS& limits, const RobotModelPtr& model, const em::val& limit,
+                   const em::val& force, const em::val& moment, const em::val& engagement) {
+  if (!model) throw std::invalid_argument("processTorque: model is null");
+  Vector lower, upper;
+  torqueBounds(limit, model->dof(), lower, upper);
+  limits.items.push_back(std::make_shared<vegam_ext::ProcessTorque>(
+      *model, toVec3(force, "force"), toVec3(moment, "moment"), lower, upper,
+      piecewiseLinear(engagement)));
+}
+
 }  // namespace
 
 EMSCRIPTEN_BINDINGS(vegam_ext) {
@@ -496,6 +526,7 @@ EMSCRIPTEN_BINDINGS(vegam_ext) {
       .function("inverseDynamics", &G<&inverseDynamics>::call)
       .function("massMatrix", &G<&massMatrix>::call)
       .function("toolPose", &G<&toolPose>::call)
+      .function("_wrenchTorque", &G<&wrenchTorque>::call)
       .function("toolFrameStates", &G<&toolFrameStates>::call)
       .function("toolSpecificForce", &G<&toolSpecificForce>::call);
 
@@ -530,4 +561,5 @@ EMSCRIPTEN_BINDINGS(vegam_ext) {
       .function("_states", &G<&cutterStates>::call);
   em::function("ext_toolDeflection", &G<&toolDeflection>::call);
   em::function("ext_cuttingTorque", &G<&cuttingTorque>::call);
+  em::function("ext_processTorque", &G<&processTorque>::call);
 }
