@@ -1,5 +1,6 @@
 // The vegam WebAssembly module of the demos: vegam's own bindings plus the
-// extensions in this directory (RNEA dynamics and joint torque limits).
+// extensions in this directory (RNEA dynamics, joint torque limits, suction
+// grip, tool-frame limits).
 //
 // vegam's bindings/wasm.cpp is compiled unchanged, as part of this
 // translation unit, so the existing JavaScript API (Path, Constraints,
@@ -13,6 +14,7 @@
 
 #include "robot_model.hpp"
 #include "suction_grip.hpp"
+#include "tool_frame.hpp"
 
 namespace {
 
@@ -251,6 +253,85 @@ void suctionGrip(ConstraintsJS& limits, const SuctionGripPtr& grip, const em::va
   limits.items.push_back(std::make_shared<vegam_ext::SuctionGrip>(grip, piecewiseLinear(scale)));
 }
 
+// ---------------------------------------------------------------------------
+// Tool-frame limits: vegam's ToolVelocity, ToolAcceleration and ToolJerk
+// with callbacks that give the motion of the model's tool frame origin in
+// the tool frame's own axes (tool_frame.hpp).
+
+using vegam_ext::ToolFrameKinematics;
+using ToolFramePtr = std::shared_ptr<const ToolFrameKinematics>;
+
+// Per sample: tool frame origin (world), then its velocity, acceleration and
+// jerk in the tool frame (12 values).
+em::val toolFrameStates(const RobotModel& model, const em::val& q, const em::val& qd,
+                        const em::val& qdd, const em::val& qddd) {
+  const int n = model.dof();
+  const Vectors Q = toRows(q, n), QD = toRows(qd, n), QDD = toRows(qdd, n), QDDD = toRows(qddd, n);
+  if (QD.size() != Q.size() || QDD.size() != Q.size() || QDDD.size() != Q.size())
+    throw std::invalid_argument("toolFrameStates: arrays of different lengths");
+  const ToolFrameKinematics frame(model);
+  std::vector<double> out(12 * Q.size());
+  for (std::size_t k = 0; k < Q.size(); ++k) frame.derivatives(Q[k], QD[k], QDD[k], QDDD[k], &out[12 * k]);
+  return toFloat64Array(out);
+}
+
+// Selected axes (options.axes, default all three) and the symmetric limit
+// on each: a number for all of them or one value per axis.
+std::vector<Eigen::Index> frameAxes(const em::val& options) {
+  std::vector<Eigen::Index> axes;
+  if (isSet(options) && isSet(options["axes"]))
+    for (double a : toDoubles(options["axes"])) {
+      if (a != 0 && a != 1 && a != 2) throw std::invalid_argument("axes must be 0 (x), 1 (y) or 2 (z)");
+      axes.push_back(static_cast<Eigen::Index>(a));
+    }
+  return axes;
+}
+Vector frameLimit(const em::val& limit, std::size_t count) {
+  Vector lim = toVector(limit);
+  const auto n = static_cast<Eigen::Index>(count ? count : 3);
+  if (lim.size() == 1 && n > 1) lim = Vector::Constant(n, lim[0]);
+  if (lim.size() != n) throw std::invalid_argument("limit must have one value per selected axis");
+  return lim;
+}
+ToolFramePtr toolFrameOf(const RobotModelPtr& model, const char* name) {
+  if (!model) throw std::invalid_argument(std::string(name) + ": model is null");
+  return std::make_shared<const ToolFrameKinematics>(*model);
+}
+
+template <typename C, typename K>
+void pushToolFrame(ConstraintsJS& limits, K kinematics, const em::val& limit, const em::val& options,
+                   const em::val& scale) {
+  auto axes = frameAxes(options);
+  const Vector lim = frameLimit(limit, axes.size());
+  auto fn = piecewiseLinear(scale);
+  limits.items.push_back(fn ? std::make_shared<C>(kinematics, lim, fn, std::move(axes))
+                            : std::make_shared<C>(kinematics, lim, std::move(axes)));
+}
+
+void toolFrameVelocity(ConstraintsJS& limits, const RobotModelPtr& model, const em::val& limit,
+                       const em::val& options, const em::val& scale) {
+  const ToolFramePtr f = toolFrameOf(model, "toolFrameVelocity");
+  pushToolFrame<constraint::ToolVelocity>(
+      limits, [f](const Vector& q, const Vector& qd) { return f->velocity(q, qd); }, limit, options, scale);
+}
+void toolFrameAcceleration(ConstraintsJS& limits, const RobotModelPtr& model, const em::val& limit,
+                           const em::val& options, const em::val& scale) {
+  const ToolFramePtr f = toolFrameOf(model, "toolFrameAcceleration");
+  pushToolFrame<constraint::ToolAcceleration>(
+      limits, [f](const Vector& q, const Vector& qd, const Vector& qdd) { return f->acceleration(q, qd, qdd); },
+      limit, options, scale);
+}
+void toolFrameJerk(ConstraintsJS& limits, const RobotModelPtr& model, const em::val& limit,
+                   const em::val& options, const em::val& scale) {
+  const ToolFramePtr f = toolFrameOf(model, "toolFrameJerk");
+  pushToolFrame<constraint::ToolJerk>(
+      limits,
+      [f](const Vector& q, const Vector& qd, const Vector& qdd, const Vector& qddd) {
+        return f->jerk(q, qd, qdd, qddd);
+      },
+      limit, options, scale);
+}
+
 }  // namespace
 
 EMSCRIPTEN_BINDINGS(vegam_ext) {
@@ -266,7 +347,8 @@ EMSCRIPTEN_BINDINGS(vegam_ext) {
       .function("dof", &G<&modelDof>::call)
       .function("inverseDynamics", &G<&inverseDynamics>::call)
       .function("massMatrix", &G<&massMatrix>::call)
-      .function("toolPose", &G<&toolPose>::call);
+      .function("toolPose", &G<&toolPose>::call)
+      .function("toolFrameStates", &G<&toolFrameStates>::call);
 
   em::function("ext_jointTorque", &G<&jointTorque>::call);
   em::function("ext_jointTorqueRate", &G<&jointTorqueRate>::call);
@@ -278,4 +360,8 @@ EMSCRIPTEN_BINDINGS(vegam_ext) {
       .function("ratios", &G<&gripRatios>::call)
       .function("wrench", &G<&gripWrench>::call);
   em::function("ext_suctionGrip", &G<&suctionGrip>::call);
+
+  em::function("ext_toolFrameVelocity", &G<&toolFrameVelocity>::call);
+  em::function("ext_toolFrameAcceleration", &G<&toolFrameAcceleration>::call);
+  em::function("ext_toolFrameJerk", &G<&toolFrameJerk>::call);
 }

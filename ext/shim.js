@@ -67,6 +67,19 @@ const installVegamExt = () => {
   C.suctionGrip = function (grip, scale) {
     M.ext_suctionGrip(this, grip, opt(scale));
   };
+  // Per-axis limits on the motion of the model's tool frame origin, in the
+  // tool frame's own axes (R^T v, R^T a, R^T j). `limit`: a number or one
+  // value per selected axis. `options`: { axes } (0 x, 1 y, 2 z; default
+  // all). `scale`: { s, v } along the path. Jerk is third order (TOPPRA3).
+  C.toolFrameVelocity = function (model, limit, options, scale) {
+    M.ext_toolFrameVelocity(this, model, limit, opt(options), opt(scale));
+  };
+  C.toolFrameAcceleration = function (model, limit, options, scale) {
+    M.ext_toolFrameAcceleration(this, model, limit, opt(options), opt(scale));
+  };
+  C.toolFrameJerk = function (model, limit, options, scale) {
+    M.ext_toolFrameJerk(this, model, limit, opt(options), opt(scale));
+  };
 };
 if (Module.RobotModel) installVegamExt();
 else addOnPostRun(installVegamExt);

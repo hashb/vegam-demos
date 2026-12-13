@@ -4,6 +4,7 @@
     python scripts/convert_assets.py kr210l150 <dae dir> assets/kr210l150
     python scripts/convert_assets.py ycb <ycb dir> <out dir>     # <ycb dir>/<object>/google_16k/textured.obj
     python scripts/convert_assets.py ur5 <dae dir> <out dir>     # VAMP resources/ur5/meshes/ur5/visual
+    python scripts/convert_assets.py m20ia <stl dir> assets/m20ia  # fanuc_m20ia_support/meshes/m20ia/visual
     npx gltfpack@1.3.0 -i <out>/<name>.glb -o assets/ycb/<name>.glb -si 0.12 -noq   # YCB: ~2k triangles
     npx gltfpack@1.3.0 -i <out>/<name>.glb -o assets/ur5/<name>.glb -si 0.5         # UR5
 
@@ -69,5 +70,25 @@ def kr210l150(src, out):
         print(name, result.bounds)
 
 
+def m20ia(src, out):
+    """FANUC M-20iA: the STL files have no color. FANUC yellow, a dark flange."""
+    import math
+
+    colors = {"link_6": (0.18, 0.18, 0.2)}
+    for name in ["base_link"] + [f"link_{j}" for j in range(1, 7)]:
+        mesh = trimesh.load(os.path.join(src, name + ".stl"))
+        mesh.merge_vertices()
+        mesh.update_faces(mesh.unique_faces() & mesh.nondegenerate_faces())
+        mesh.remove_unreferenced_vertices()
+        mesh = trimesh.graph.smooth_shade(mesh, angle=math.radians(30), facet_minarea=None)
+        rgb = colors.get(name, (0.96, 0.77, 0.0))  # sRGB
+        mat = trimesh.visual.material.PBRMaterial(
+            baseColorFactor=[c ** 2.2 for c in rgb] + [1.0], doubleSided=True, metallicFactor=0.2,
+            roughnessFactor=0.45)
+        mesh.visual = trimesh.visual.TextureVisuals(material=mat)
+        mesh.export(os.path.join(out, name + ".glb"), include_normals=True)
+        print(name, len(mesh.faces))
+
+
 if __name__ == "__main__":
-    {"kr210l150": kr210l150, "ycb": ycb, "ur5": ur5}[sys.argv[1]](sys.argv[2], sys.argv[3])
+    {"kr210l150": kr210l150, "ycb": ycb, "ur5": ur5, "m20ia": m20ia}[sys.argv[1]](sys.argv[2], sys.argv[3])
