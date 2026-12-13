@@ -20,6 +20,7 @@ by every demo from:
 | [`robot_model.hpp`](robot_model.hpp) | `RobotModel`: URDF joints and link inertials, fixed links lumped into their parent, a payload on the tool frame, recursive Newton-Euler inverse dynamics, mass matrix, tool pose. Plain C++ and Eigen. |
 | [`suction_grip.hpp`](suction_grip.hpp) | `SuctionGrip`: a `vegam::LinearConstraint` on the cup forces of a vacuum gripper holding the payload (pull and shear per cup, from the payload's linear and angular acceleration). |
 | [`tool_frame.hpp`](tool_frame.hpp) | `ToolFrameKinematics`: the tool's velocity, acceleration and jerk expressed in the moving tool frame, through Taylor jets of the `RobotModel` chain. |
+| [`image_velocity.hpp`](image_velocity.hpp) | `PinholeCamera` on the tool frame, and `ImageVelocity`: a `vegam::LinearConstraint` on the pixel speed of world points (motion blur). |
 | [`module.cpp`](module.cpp) | The module: includes vegam's `bindings/wasm.cpp`, then a second `EMSCRIPTEN_BINDINGS(vegam_ext)` block. |
 | [`shim.js`](shim.js) | Appended to `vegam.js` (`--post-js`): JavaScript methods with optional arguments, and the constraint methods on `Constraints.prototype`. |
 | [`robots/ur5.js`](robots/ur5.js) | UR5 chain with approximate ROS-Industrial inertials, and its rated joint torques. |
@@ -73,6 +74,15 @@ limits.toolFrameJerk(model, 5, {}, scale);
 model.toolFrameStates(q, qd, qdd, qddd);  // per sample: position (world), then v, a, j in the tool frame
 ```
 
+```js
+// A pinhole camera on the model's tool frame (z along the optical axis, x
+// right, y down in the image), intrinsics in pixels.
+const camera = new vegam.Camera(model, { fx: 4638, fy: 4638, cx: 1224, cy: 1024 });
+// The image of each world point moves at most `limit` px/s, with a scale along the path.
+limits.imageVelocity(camera, [[x, y, z], ...], blur / exposure, scale);
+camera.project(q, qd, points);  // per sample, per point: u, v, du/dt, dv/dt, depth
+```
+
 The tool frame is the frame after the last joint of the chain (for
 `UR5_CHAIN`, `tool0`, with z out of the flange). A constraint keeps a copy of
 the model as it was when it was added, so a later `setPayload` does not change
@@ -108,6 +118,25 @@ it into the tool frame, `Rᵀv`, `Rᵀa`, `Rᵀj`, from the same Taylor-jet pass
 that gives the world motion. No new constraint class is needed. The arc
 welding demo caps only the speed along the seam this way, so the weave can
 move the torch across the seam freely.
+
+### Image-space velocity
+
+Motion blur is how far a point moves across the sensor while the shutter is
+open, so a blur budget of `b` pixels at an exposure `T` is a pixel speed
+limit `b / T`. `ImageVelocity` bounds the pixel speed of each given world
+point, seen by a pinhole camera on the tool frame. The pixel velocity
+`d/dt (fx X / Z, fy Y / Z)` comes from the camera frame's pose and its first
+derivative (the same Taylor jets as the tool-frame limits), and it is linear
+in the joint velocities. Along a path it is `J(q) q'(s) s'`, so the
+constraint is an exact upper bound on `s'^2` at each gridpoint, like vegam's
+`ToolVelocityNorm`, and it is an `xbound` only. Unlike a tool speed limit it
+includes the camera's rotation (a turn of `w` rad/s moves the image by about
+`f w` px/s) and the depth of each point. The fly-by inspection demo limits
+it in a window around each capture.
+
+The limit holds at gridpoints: a window narrower than the grid spacing can
+fall between them. The demo puts a gridpoint at each capture and several
+across each window.
 
 ## Why include `bindings/wasm.cpp`
 
@@ -160,5 +189,9 @@ cmake --build build/ext   # writes build/ext/wasm/vegam.{js,wasm}
 - `node tests/welding-smoke.mjs`: tool-frame states against finite
   differences, and the arc welding planner (the travel speed stays on target
   with tool-frame limits and not without, arcs in order, no collisions).
+- `node tests/inspection-smoke.mjs`: camera projection and pixel velocities
+  against the kinematics and finite differences, and the inspection planner
+  (images within the blur budget with the image-space limit, the camera
+  speed cap slower and blurred where the camera pans, stop and go slowest).
 - `node tests/planner-smoke.mjs` and `node tests/dispensing-smoke.mjs`: the
   existing demos, unchanged.

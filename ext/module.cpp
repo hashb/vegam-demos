@@ -1,6 +1,6 @@
 // The vegam WebAssembly module of the demos: vegam's own bindings plus the
 // extensions in this directory (RNEA dynamics, joint torque limits, suction
-// grip, tool-frame limits).
+// grip, tool-frame limits, image-space velocity).
 //
 // vegam's bindings/wasm.cpp is compiled unchanged, as part of this
 // translation unit, so the existing JavaScript API (Path, Constraints,
@@ -15,6 +15,7 @@
 #include "robot_model.hpp"
 #include "suction_grip.hpp"
 #include "tool_frame.hpp"
+#include "image_velocity.hpp"
 
 namespace {
 
@@ -332,6 +333,69 @@ void toolFrameJerk(ConstraintsJS& limits, const RobotModelPtr& model, const em::
       limit, options, scale);
 }
 
+// ---------------------------------------------------------------------------
+// Image-space velocity: a pinhole camera on the model's tool frame (z along
+// the optical axis, x right, y down) and a bound on the pixel speed of
+// world points (image_velocity.hpp).
+
+using vegam_ext::PinholeCamera;
+using CameraPtr = std::shared_ptr<const PinholeCamera>;
+
+CameraPtr makeCamera(const RobotModelPtr& model, const em::val& options) {
+  if (!model) throw std::invalid_argument("Camera: model is null");
+  if (!isSet(options)) throw std::invalid_argument("Camera: options { fx, fy, cx, cy } are required");
+  const auto num = [&](const char* k, double fallback) {
+    return isSet(options[k]) ? options[k].as<double>() : fallback;
+  };
+  const double fx = num("fx", 0);
+  return std::make_shared<const PinholeCamera>(*model, fx, num("fy", fx), num("cx", 0), num("cy", 0));
+}
+
+CameraPtr newCamera(const RobotModelPtr& model, const em::val& options) {
+  try {
+    return makeCamera(model, options);
+  } catch (const std::exception& e) {
+    throwJsError(e.what());
+  }
+}
+
+// World points from [[x, y, z], ...] or a flat array.
+std::vector<Vec3> toPoints(const em::val& v) {
+  if (!isSet(v)) throw std::invalid_argument("points are required");
+  const std::vector<double> flat = toDoubles(v.call<em::val>("flat"));
+  if (flat.empty() || flat.size() % 3) throw std::invalid_argument("points are [x, y, z] triples");
+  std::vector<Vec3> out;
+  for (std::size_t i = 0; i < flat.size(); i += 3) out.emplace_back(flat[i], flat[i + 1], flat[i + 2]);
+  return out;
+}
+
+// Per sample, per point: u, v, du/dt, dv/dt, depth (5 values).
+em::val cameraProject(const PinholeCamera& cam, const em::val& q, const em::val& qd, const em::val& points) {
+  const int n = cam.model().dof();
+  const Vectors Q = toRows(q, n), QD = toRows(qd, n);
+  if (QD.size() != Q.size()) throw std::invalid_argument("project: arrays of different lengths");
+  const std::vector<Vec3> P = toPoints(points);
+  std::vector<double> out(Q.size() * P.size() * 5);
+  for (std::size_t k = 0; k < Q.size(); ++k) cam.project(Q[k], QD[k], P, &out[k * P.size() * 5]);
+  return toFloat64Array(out);
+}
+
+em::val cameraIntrinsics(const PinholeCamera& cam) {
+  em::val out = em::val::object();
+  out.set("fx", cam.fx());
+  out.set("fy", cam.fy());
+  out.set("cx", cam.cx());
+  out.set("cy", cam.cy());
+  return out;
+}
+
+void imageVelocity(ConstraintsJS& limits, const CameraPtr& camera, const em::val& points, double limit,
+                   const em::val& scale) {
+  if (!camera) throw std::invalid_argument("imageVelocity: camera is null");
+  limits.items.push_back(
+      std::make_shared<vegam_ext::ImageVelocity>(camera, toPoints(points), limit, piecewiseLinear(scale)));
+}
+
 }  // namespace
 
 EMSCRIPTEN_BINDINGS(vegam_ext) {
@@ -364,4 +428,11 @@ EMSCRIPTEN_BINDINGS(vegam_ext) {
   em::function("ext_toolFrameVelocity", &G<&toolFrameVelocity>::call);
   em::function("ext_toolFrameAcceleration", &G<&toolFrameAcceleration>::call);
   em::function("ext_toolFrameJerk", &G<&toolFrameJerk>::call);
+
+  em::class_<PinholeCamera>("Camera")
+      .smart_ptr<CameraPtr>("CameraPtr")
+      .constructor(&newCamera)
+      .function("project", &G<&cameraProject>::call)
+      .function("intrinsics", &G<&cameraIntrinsics>::call);
+  em::function("ext_imageVelocity", &G<&imageVelocity>::call);
 }

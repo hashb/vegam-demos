@@ -71,16 +71,16 @@ class ToolFrameKinematics {
 
   const RobotModel& model() const { return m_model; }
 
-  // Tool frame origin in the world (3 values), then its velocity,
-  // acceleration and jerk in the tool frame axes (3 each).
-  void derivatives(const VectorX& q, const VectorX& qd, const VectorX& qdd, const VectorX& qddd,
-                   double out[12]) const {
+  // Taylor jets of the tool frame's rotation R(q(t)) and origin p(q(t))
+  // about t = 0 for joint jets q + qd t + qdd t^2 / 2 + qddd t^3 / 6.
+  void poseJets(const VectorX& q, const VectorX& qd, const VectorX& qdd, const VectorX& qddd,
+                detail::JetMat3& R, detail::JetVec3& p) const {
     using detail::Jet;
     const int n = m_model.dof();
     if (q.size() != n || qd.size() != n || qdd.size() != n || qddd.size() != n)
       throw std::invalid_argument("tool frame: joint arrays must have one value per joint");
-    detail::JetMat3 R;
-    detail::JetVec3 p;
+    R = detail::JetMat3{};
+    p = detail::JetVec3{};
     for (int r = 0; r < 3; ++r) R[r][r] = Jet(1.0);
     for (int i = 0; i < n; ++i) {
       applyConst(R, p, m_model.jointOrigin(i));
@@ -105,6 +105,15 @@ class ToolFrameKinematics {
       }
     }
     applyConst(R, p, m_model.toolOffset());
+  }
+
+  // Tool frame origin in the world (3 values), then its velocity,
+  // acceleration and jerk in the tool frame axes (3 each).
+  void derivatives(const VectorX& q, const VectorX& qd, const VectorX& qdd, const VectorX& qddd,
+                   double out[12]) const {
+    detail::JetMat3 R;
+    detail::JetVec3 p;
+    poseJets(q, qd, qdd, qddd, R, p);
     Mat3 R0;
     for (int r = 0; r < 3; ++r)
       for (int k = 0; k < 3; ++k) R0(r, k) = R[r][k].c[0];
