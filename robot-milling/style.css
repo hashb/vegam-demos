@@ -1,17 +1,4 @@
-.modes { display: flex; gap: 7px; margin: 10px 0; }
-.modes button, #playback { border: 1px solid var(--border); padding: 6px 5px; border-radius: 5px; background: var(--surface); }
-.modes button { flex: 1; }
-.modes button[aria-pressed=true] { color: var(--vegam); background: var(--tint); border-color: var(--series-vegam); font-weight: 600; }
-table { width: 100%; border-collapse: collapse; font-size: 12px; text-align: right; }
-th, td { padding: 5px; border-bottom: 1px solid var(--line); }
-th:first-child { text-align: left; }
-tbody th { color: var(--muted); font-weight: 500; }
-.over-tolerance { color: var(--toppra); }
-.slider { grid-template-columns: 112px minmax(0, 1fr) 94px; }
-.slider output { white-space: nowrap; }
-.check { display: flex; align-items: center; gap: 6px; margin-top: 7px; font-size: 13px; }
-.check span { color: var(--muted); font-size: 12px; }
-.views { display: grid; gap: 2px; }
-#feed, #error { display: block; width: 100%; height: 125px; }
-#scene-legend::before { content: ''; width: 36px; height: 4px; border-radius: 2px; background: linear-gradient(90deg, #2562c0, #62c995); }
-#scene-legend.error-map::before { background: linear-gradient(90deg, #248d8c, #e05d3e); }
+/* Robot milling specifics on top of shared/demo.css */
+.scene-key .bar.feed { background: linear-gradient(90deg, #2562c0, #3ec28d); }
+.scene-key .bar.err { background: linear-gradient(90deg, #1f8e88, #d94832); }
+.slider { grid-template-columns: 118px minmax(0, 1fr) 76px; }

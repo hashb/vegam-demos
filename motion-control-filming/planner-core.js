@@ -1,12 +1,13 @@
-import { ik, robotChain, buildVegamChain, DOF } from '../inspection/robot.js';
+import { ik, robotChain, buildVegamChain, linkPoses, DOF } from '../inspection/robot.js';
 import { frameFrom, LIMITS } from '../inspection/cell.js';
-import { MILK, FALL_TIME, SENSOR, FOCAL_LENGTH, PIXEL_LIMIT, SAMPLE_DT } from './cell.js';
+import {
+  MILK, FALL_TIME, SENSOR, FOCAL_LENGTH, PIXEL_LIMIT,
+  ANGULAR_SPEED_LIMIT, CAMERA_JERK_LIMIT, SAMPLE_DT,
+} from './cell.js';
 
 const AIM = [MILK[0], MILK[1], MILK[2] + 0.036];
 const HERO = 0.66;
-const ANGULAR_SPEED = 1.8;
 const ANGULAR_ACCELERATION = 7;
-const CAMERA_JERK = 24;
 
 function shotPath(vegam) {
   // Quadratic dolly arc with a shallow descent. The optical axis follows
@@ -27,6 +28,16 @@ function shotPath(vegam) {
   return { path: vegam.Path.cubicSpline(joints, DOF, 'not-a-knot', samples), samples };
 }
 
+// SO(3) geodesic angular speed between adjacent camera transforms (row-major 4x4).
+function rotAngle(A, B) {
+  let tr = 0;
+  for (let c = 0; c < 3; ++c) {
+    tr += A[c] * B[c] + A[4 + c] * B[4 + c] + A[8 + c] * B[8 + c];
+  }
+  const cos = Math.max(-1, Math.min(1, (tr - 1) * 0.5));
+  return Math.acos(cos);
+}
+
 export function createFilmPlanner(vegam) {
   const { path, samples } = shotPath(vegam);
   const model = vegam.RobotModel.fromChain(robotChain());
@@ -36,28 +47,38 @@ export function createFilmPlanner(vegam) {
   });
   const points = [MILK, ...[-0.06, 0.06].flatMap(dx => [-0.05, 0.05].map(dy =>
     [MILK[0] + dx, MILK[1] + dy, MILK[2] + 0.08]))];
+
   const limits = new vegam.Constraints();
   limits.jointVelocity(LIMITS.velocity);
   limits.jointAcceleration(LIMITS.acceleration);
   limits.jointJerk(LIMITS.jerk);
-  limits.toolJerkNorm(chain, CAMERA_JERK);
-  limits.toolAngularVelocity(model, ANGULAR_SPEED);
+  limits.toolJerkNorm(chain, CAMERA_JERK_LIMIT);
+  limits.toolAngularVelocity(model, ANGULAR_SPEED_LIMIT);
   limits.toolAngularAcceleration(model, ANGULAR_ACCELERATION);
   limits.imageVelocity(camera, points, PIXEL_LIMIT);
 
-  const solve = duration => vegam.plan(path, limits, { algorithm: 'toppra3', gridpoints: samples, duration });
-  function take(duration, measure) {
-    const result = solve(duration);
+  const jointLimits = new vegam.Constraints();
+  jointLimits.jointVelocity(LIMITS.velocity);
+  jointLimits.jointAcceleration(LIMITS.acceleration);
+  jointLimits.jointJerk(LIMITS.jerk);
+
+  function solve(constraintSet, duration, measure) {
+    const result = vegam.plan(path, constraintSet, { algorithm: 'toppra3', gridpoints: samples, duration });
     try {
       if (!result.ok) throw new Error(result.message);
       const { trajectory } = result;
       const splash = trajectory.timeAtPathPosition(HERO);
       if (!measure) return { splash, duration: result.duration };
-      const { t, s, q, qd } = trajectory.sample(SAMPLE_DT);
+      const { t, s, q, qd, qdd, qddd } = trajectory.sample(SAMPLE_DT);
       const pixels = camera.project(q, qd, points);
+      const tool = chain.toolStates(q, qd, qdd, qddd);
       const motion = new Float64Array(t.length);
       const drift = new Float64Array(2 * t.length);
+      const xyz = new Float64Array(3 * t.length);
+      const jerk = new Float64Array(t.length);
+      const angSpeed = new Float64Array(t.length);
       const count = points.length;
+      let prevCam = null;
       for (let i = 0; i < t.length; ++i) {
         for (let k = 0; k < count; ++k) {
           const j = 5 * (i * count + k);
@@ -67,10 +88,21 @@ export function createFilmPlanner(vegam) {
           drift[2 * i] = pixels[j + 2];
           drift[2 * i + 1] = pixels[j + 3];
         }
+        const m = 12 * i;
+        xyz.set(tool.subarray(m, m + 3), 3 * i);
+        jerk[i] = Math.hypot(tool[m + 9], tool[m + 10], tool[m + 11]);
+        const cam = linkPoses(q.subarray(6 * i, 6 * i + 6)).camera;
+        if (prevCam) {
+          const dt = t[i] - t[i - 1];
+          angSpeed[i] = dt > 0 ? rotAngle(prevCam, cam) / dt : 0;
+        }
+        prevCam = cam;
       }
+      if (t.length > 1) angSpeed[0] = angSpeed[1];
       const flash = trajectory.timeAtPathPosition(HERO);
       const release = splash - FALL_TIME;
-      return { duration: result.duration, t, s, q, motion, drift, release, splash, flash };
+      const heroPose = linkPoses(trajectory.evalAt(Float64Array.from([flash])).q.subarray(0, 6)).camera;
+      return { duration: result.duration, t, s, q, xyz, motion, drift, jerk, angSpeed, heroPose, release, splash, flash };
     } finally {
       result.path?.delete();
       result.trajectory?.delete();
@@ -78,18 +110,31 @@ export function createFilmPlanner(vegam) {
     }
   }
 
-  let fastest;
+  let fastestMeta, fastestFull, jointFull;
   return {
     plan(cue) {
       if (!Number.isFinite(cue) || cue <= 0) throw new Error('Enter a positive cue time.');
-      fastest ??= take(0, false);
-      const minimum = Math.max(FALL_TIME, fastest.splash);
+      fastestMeta ??= solve(limits, 0, false);
+      const minimum = Math.max(FALL_TIME, fastestMeta.splash);
       const feasible = cue >= minimum;
       // vegam stretches the time law uniformly. Scale total duration so
       // the interior hero pose lands on the requested cue.
-      const duration = fastest.duration * (feasible ? cue : minimum) / fastest.splash;
-      return { ...take(duration, true), minimum, feasible };
+      const duration = fastestMeta.duration * (feasible ? cue : minimum) / fastestMeta.splash;
+      return { ...solve(limits, duration, true), minimum, feasible };
     },
-    delete() { limits.delete(); camera.delete(); chain.delete(); model.delete(); path.delete(); },
+    planModes(cue) {
+      const timed = this.plan(cue);
+      fastestFull ??= { ...solve(limits, 0, true), minimum: timed.minimum, feasible: true };
+      jointFull ??= { ...solve(jointLimits, 0, true), minimum: timed.minimum, feasible: true };
+      return { timed, fastest: fastestFull, joint: jointFull };
+    },
+    delete() {
+      jointLimits.delete();
+      limits.delete();
+      camera.delete();
+      chain.delete();
+      model.delete();
+      path.delete();
+    },
   };
 }

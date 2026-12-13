@@ -47,5 +47,10 @@ near(heavy.moves[2].duration, heavy.machineCycle + 2 * DOOR_TIME, CONTROLLER_TIC
 assert.ok(heavy.moves[2].duration > heavy.moves[2].minimum);
 assert.ok(peak(heavy.moves[0].torque) > peak(light.moves[0].torque) + 0.1);
 near(peak(heavy.moves[1].torque), peak(light.moves[1].torque), 1e-5);
+const modes = planner.planModes({ mass: 2.5, machineCycle: 4 });
+assert.ok(modes.paced.idleWait < CONTROLLER_TICK);
+assert.ok(modes.rush.idleWait > 1);
+near(modes.paced.duration, modes.rush.duration, CONTROLLER_TICK);
+assert.ok(peak(modes.paced.moves[2].acceleration) < peak(modes.rush.moves[2].acceleration) * 0.7);
 assert.throws(() => planner.planCycle({ mass: 40 }), /outside the demo range/);
 console.log(`Machine tending passes. Short cycle delays reopening by ${light.delay.toFixed(2)} s. The paced move lasts ${heavy.moves[2].duration.toFixed(2)} s.`);

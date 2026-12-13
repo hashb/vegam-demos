@@ -132,7 +132,7 @@
           <div id="plot-blur"></div>
         </div>
         <div>
-          <div class="plot-head"><h2>Limit use</h2><div class="legend" id="limit-legend"></div></div>
+          <div class="plot-head"><h2>Limit use <small>% of each limit</small></h2><div class="legend" id="limit-legend"></div></div>
           <div id="plot-limits"></div>
         </div>
       </div>
@@ -146,7 +146,7 @@
     <p><b class="m-image">Image speed</b> limits what blurs the image: the speed at which points across the field of view move on the sensor, at most the allowed blur over the exposure. It is a new constraint in the demo's C++ extension. The pixel velocity of a point is linear in the joint velocities, so along the path it is an exact bound on the path speed, like vegam's tool speed limit, and it includes the camera's rotation and the depth of each point. It applies within a window around each capture, and the robot moves at full speed in between.</p>
     <p><b class="m-tool">Camera speed</b> uses vegam's tool speed limit instead, at the speed that would give the allowed blur for a flat target straight ahead. It ignores rotation, so it blurs where the camera pans, and it is slower than needed where the camera swings around the target.</p>
     <p><b class="m-stop">Stop and go</b> stops at each capture, waits for the arm to settle and takes the image. The images are sharp, and the tour is slow.</p>
-    <p>The camera fires at the time <code>trajectory.timeAtPathPosition</code> gives for each capture. The images are rendered from the planned motion over the exposure. Robot kinematics and joint speeds are from Universal Robots' URDF; the accelerations, jerks, camera and board are illustrative.</p>
+    <p>The camera fires at the time <code>trajectory.timeAtPathPosition</code> gives for each capture. The images are rendered from the planned motion over the exposure. In the <b>Limit use</b> plot, both <b>Pixel speed</b> and <b>Speed cap</b> are drawn for comparison: in Image speed mode, Speed cap rises above 100% where the camera smoothly tracks a target faster than the naive flat-target cap; in Camera speed mode, Pixel speed rises above 100% where panning blurs the image. Robot kinematics and joint speeds are from Universal Robots' URDF; the accelerations, jerks, camera and board are illustrative.</p>
   </dialog>
   <script type="module" src="main.js"></script>
 </body>

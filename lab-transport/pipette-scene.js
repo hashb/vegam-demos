@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { BENCH } from './cell.js';
 import { BEAKER, DESTINATION, PIPETTE, SOURCE, TIP_OFFSET } from './pipette-cell.js';
 
-const WATER_COLOR = 0x55aabd;
+const WATER_COLOR = 0x1e84ba;
 
 function pipetteGraduations(radius, barrelLength) {
   const canvas = document.createElement('canvas');
@@ -187,10 +187,10 @@ export function createPipetteTools({ scene, beaker, mesh, box, cylinder, mat, se
       if (dripAge < flight) {
         drop.visible = true;
         drop.position.set(x + vx * dripAge, y + vy * dripAge, z + vz * dripAge - 4.905 * dripAge ** 2);
-        drop.scale.set(0.8, 0.8, 1.28);
+        drop.scale.set(0.95, 0.95, 1.45);
       } else {
         spot.visible = true;
-        spot.position.set(x + vx * flight, y + vy * flight, BENCH.top + 0.0004);
+        spot.position.set(x + vx * flight, y + vy * flight, BENCH.top + 0.0005);
       }
     }
     follow.copy(worldTip).z += 0.115;

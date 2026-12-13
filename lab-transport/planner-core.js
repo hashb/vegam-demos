@@ -74,14 +74,16 @@ export function createPlanner(vegam) {
       const force = tray.toolSpecificForce(q, qd, qdd);
       const tool = chain.toolStates(q, qd, qdd, qddd);
       const planar = new Float64Array(t.length), limit = new Float64Array(t.length), jerk = new Float64Array(t.length);
+      const xyz = new Float64Array(3 * t.length);
       for (let i = 0; i < t.length; ++i) {
         const k = 3 * i, j = 12 * i;
+        xyz.set(tool.subarray(j, j + 3), k);
         planar[i] = Math.hypot(force[k], force[k + 1]);
         limit[i] = friction * Math.max(0, force[k + 2]);
         jerk[i] = Math.hypot(tool[j + 9], tool[j + 10], tool[j + 11]);
       }
       return {
-        t, q, force, planar, limit, jerk, duration: result.duration,
+        t, q, xyz, force, planar, limit, jerk, duration: result.duration,
         liquid: carrying ? simulateLiquid(t, force) : null,
       };
     } finally {

@@ -1,20 +1,17 @@
-.modes { display: flex; gap: 7px; margin: 10px 0; }
-.modes button, #playback { border: 1px solid var(--border); padding: 6px 5px; border-radius: 5px; background: var(--surface); }
-.modes button { flex: 1; }
-.modes button[aria-pressed=true] { color: var(--vegam); background: var(--tint); border-color: var(--series-vegam); font-weight: 600; }
-table { width: 100%; border-collapse: collapse; font-size: 12px; text-align: right; }
-th, td { padding: 5px; border-bottom: 1px solid var(--line); }
-th:first-child { text-align: left; }
-tbody th { color: var(--muted); font-weight: 500; }
-.slider { grid-template-columns: 120px minmax(0, 1fr) 72px; }
-.slider output { white-space: nowrap; }
-.check { display: flex; align-items: center; gap: 6px; margin-top: 7px; font-size: 13px; }
-.views { display: grid; gap: 2px; }
-#feed, #jerk { display: block; width: 100%; height: 125px; }
-#film, .scale { width: min(100%, 252px); display: block; margin: 0 auto; }
-.scale { position: relative; display: flex; justify-content: space-between; padding-top: 9px; color: var(--muted); font-size: 11px; }
-.scale::before { position: absolute; content: ''; inset: 4px 0 auto; height: 4px; background: var(--scale); }
-.reference { margin-left: auto; }
-.reference::before { content: ''; display: inline-block; width: 18px; margin: 0 6px 3px 0; border-bottom: 1.5px dashed var(--series-toppra); }
-#plots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-@media (max-width: 640px) { #plots { grid-template-columns: minmax(0, 1fr); } }
+/* Spray painting specifics on top of shared/demo.css */
+#panel > section, #panel > form { padding: 14px 20px; }
+#modes { margin: 10px 0 10px; }
+#insight { margin-bottom: 10px; min-height: 2.4em; }
+.slider { grid-template-columns: 118px minmax(0, 1fr) 68px; }
+#settings label { min-height: 30px; }
+.film-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 7px; }
+.film-head h2 { font-size: 15px; }
+#film { width: 100%; height: 102px; display: block; border-radius: 5px; border: 1px solid var(--line); }
+.scale {
+  position: relative; display: flex; justify-content: space-between;
+  padding-top: 9px; margin-bottom: 6px; color: var(--muted); font-size: 11px;
+}
+.scale::before {
+  position: absolute; content: ''; inset: 3px 0 auto; height: 4px;
+  border-radius: 2px; background: var(--scale);
+}

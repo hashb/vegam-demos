@@ -1,22 +1,56 @@
-#viewport { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); }
-.cell-view, .shot-view { position: relative; min-width: 0; min-height: 0; }
-.shot-view { display: grid; align-content: center; background: #1d2027; border-left: 1px solid var(--line); }
+/* Motion-control filming split viewport & cinema monitor styling on top of shared/demo.css */
+#viewport { display: grid; grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr); }
+.cell-view, .shot-view { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+.shot-view {
+  display: grid; align-content: center; background: #181b21;
+  border-left: 1px solid var(--line);
+}
+.sensor-frame { position: relative; width: 100%; }
 #sensor { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; }
-.view-label { position: absolute; top: 19px; left: 18px; font-size: 12px; font-weight: 600; pointer-events: none; }
-.shot-view .view-label, #shot-caption { color: #e0e5ed; background: #1d2027ba; padding: 4px 6px; border-radius: 3px; }
-#shot-caption { position: absolute; inset: auto auto 16px 18px; font-size: 12px; }
-#playback, #events button { border: 1px solid var(--border); border-radius: 5px; padding: 5px 8px; background: var(--surface); color: var(--text); }
-#events { display: flex; gap: 7px; flex-wrap: wrap; }
-#events button { font-size: 12px; }
-#event-track { position: relative; height: 12px; border-radius: 3px; background: var(--soft); margin: 12px 0 3px; }
-#event-track i { position: absolute; top: 0; height: 100%; }
-#event-track .fall { left: var(--release, 0%); width: var(--fall, 0%); background: var(--series-vegam); opacity: 0.55; }
-#event-track .splash { left: var(--flash, 0%); width: 2px; background: var(--series-toppra); }
-#event-track .playhead { left: min(var(--cursor, 0%), calc(100% - 1px)); width: 1px; background: var(--muted); }
-.check { display: flex; align-items: center; gap: 6px; margin-top: 9px; font-size: 13px; }
-#blur-plot { display: block; width: 100%; height: 92px; }
-.slider { grid-template-columns: 90px minmax(0, 1fr) 55px; }
-@media (max-width: 660px) {
+.view-badge {
+  position: absolute; top: 14px; left: 16px; pointer-events: none;
+  font-size: 12px; font-weight: 600; letter-spacing: .01em;
+}
+.cell-view .view-badge {
+  color: var(--text); text-shadow: 0 0 6px var(--scene), 0 0 14px var(--scene);
+}
+.shot-view .view-badge, .shot-meta, #shot-caption {
+  color: #e6ebf2; background: #14171cc4; backdrop-filter: blur(4px);
+  padding: 4px 8px; border-radius: 4px; font-size: 12px; pointer-events: none;
+}
+.shot-meta { position: absolute; top: 14px; right: 16px; color: #b9c3d1; font-size: 11.5px; }
+#shot-caption {
+  position: absolute; bottom: 14px; left: 16px; display: flex; align-items: center; gap: 8px;
+}
+#shot-caption .pill {
+  padding: 1px 6px; border-radius: 3px; font-weight: 600; font-size: 11px;
+  background: #ffffff20; color: #fff;
+}
+#shot-caption .pill.over { background: #c93338; color: #fff; }
+#shot-caption .pill.flash { background: #f2a93b; color: #191919; }
+
+/* Subtle cinema safe-area framing box inside the 16:9 image */
+.reticle {
+  position: absolute; inset: 7% 5%; pointer-events: none;
+  border: 1px solid #ffffff26;
+}
+.reticle::before, .reticle::after {
+  content: ''; position: absolute; left: 50%; top: 50%;
+  background: #ffffff38; transform: translate(-50%, -50%);
+}
+.reticle::before { width: 14px; height: 1px; }
+.reticle::after { width: 1px; height: 14px; }
+
+.cue-jumps { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin: 10px 0 8px; }
+.cue-jumps button { padding: 6px 8px; font-size: 12.5px; font-weight: 500; }
+.cue-schedule {
+  display: grid; grid-template-columns: 1fr auto; gap: 3px 10px;
+  font-size: 12.5px; color: var(--muted); margin: 8px 0 6px;
+}
+.cue-schedule dd { color: var(--text); font-weight: 550; text-align: right; }
+.slider { grid-template-columns: 88px minmax(0, 1fr) 54px; }
+
+@media (max-width: 720px) {
   #viewport { grid-template-columns: minmax(0, 1fr); grid-template-rows: 270px auto; height: auto; }
   .shot-view { border-left: 0; border-top: 1px solid var(--line); }
 }

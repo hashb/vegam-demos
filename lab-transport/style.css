@@ -1,30 +1,18 @@
-.modes { display: flex; gap: 8px; margin: 12px 0; }
-.modes button { flex: 1; padding: 7px 6px; border: 1px solid var(--border); border-radius: 5px; background: var(--surface); }
-.modes button[aria-pressed=true] { background: var(--tint); border-color: var(--series-vegam); color: var(--vegam); font-weight: 550; }
-table { width: 100%; border-collapse: collapse; text-align: right; font-size: 12px; }
-th { font-weight: 500; }
-th:first-child { text-align: left; }
-th, td { padding: 6px 3px; border-bottom: 1px solid var(--line); }
-tbody th { color: var(--muted); }
-.plot-legend { display: flex; gap: 10px; margin-bottom: 4px; color: var(--muted); font-size: 12px; }
-.plot-legend span { display: inline-flex; align-items: center; gap: 5px; }
-.plot-legend span::before { content: ''; width: 14px; height: 2px; background: var(--series-vegam); }
-.plot-legend .capacity::before { background: var(--return); }
-#acceleration, #liquid { display: block; width: 100%; height: 116px; }
-
-.views { display: grid; gap: 2px; }
-.views button[aria-pressed=true] { color: var(--vegam); background: var(--tint); }
-
-.lab-examples { min-height: 43px; display: flex; align-items: stretch; gap: 20px; padding: 0 24px; border-bottom: 1px solid var(--line); background: var(--panel); }
-.lab-examples a { display: flex; align-items: center; border-bottom: 2px solid transparent; color: var(--muted); font-size: 13px; }
-.lab-examples a[aria-current] { color: var(--vegam); border-color: var(--vegam); font-weight: 600; }
-.lab-examples a:hover { color: var(--vegam); }
-#tip-plot { display: block; width: 100%; height: 116px; }
-#tip-jerk-value { white-space: nowrap; }
-.slider:has(#tip-jerk) { grid-template-columns: 94px minmax(0, 1fr) 72px; }
-#phase-track { display: flex; gap: 4px; margin: 17px 0 10px; }
-#phase-track button { flex: 1 1 0; min-width: 0; border: 1px solid var(--line); background: var(--panel); border-radius: 4px; font-size: 12px; padding: 5px 2px; }
-#phase-track button:hover { border-color: var(--border); }
-#phase-track button[aria-current] { color: var(--vegam); border-color: var(--series-vegam); background: var(--tint); }
-@media (min-width: 931px) { main { height: calc(100dvh - 101px); } }
-@media (max-width: 640px) { .lab-examples { padding-inline: 14px; } }
+/* Lab transport specifics on top of shared/demo.css */
+.phase-pills {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px; margin-top: 10px;
+}
+.phase-pills button {
+  padding: 5px 4px; font-size: 12px; font-weight: 500;
+  border-color: var(--line); color: var(--muted);
+}
+.phase-pills button:hover { color: var(--text); border-color: var(--border); }
+.phase-pills button[aria-current=step] {
+  color: var(--vegam); border-color: var(--series-vegam); background: var(--tint); font-weight: 600;
+}
+.phase-status {
+  margin-top: 7px; font-size: 12px; color: var(--muted);
+  display: flex; justify-content: space-between; gap: 8px;
+}
+.phase-status b { color: var(--text); font-weight: 600; }

@@ -128,7 +128,17 @@ function prepare(msg) {
 
 async function main() {
   status('Loading the robot and the WebAssembly planner…');
-  const plots = createPlots();
+  let current = null;      // the plan being played
+  let t = 0, hold = 0;     // time in the plan, pause at the end
+  let paused = false, playback = 1;
+  let taken = -1;          // last capture taken in this run
+  const plots = createPlots((at) => {
+    if (!current) return;
+    t = at;
+    hold = 0;
+    taken = current.captures.findLastIndex((c) => c.t <= t);
+    reveal(taken);
+  });
   const workers = Object.fromEntries(MODES.map((m) => [m, createWorker()]));
   const view = await createScene($('scene'));
   const infos = await Promise.all(MODES.map((m) => workers[m].ready));
@@ -138,10 +148,6 @@ async function main() {
   let mode = 'image';
   let plans = {};          // mode -> prepared plan, for the current settings
   let generation = 0;
-  let current = null;      // the plan being played
-  let t = 0, hold = 0;     // time in the plan, pause at the end
-  let paused = false, playback = 1;
-  let taken = -1;          // last capture taken in this run
   let pinned = null;       // capture shown in the viewer by a click (null: follow the tour)
   let viewerClosed = false;
   const q = new Array(DOF).fill(0);

@@ -24,6 +24,10 @@ try {
     assert.deepEqual(planner.plan(cue).q, take.q);
   }
   assert.ok(early.motion.every(speed => speed <= PIXEL_LIMIT * 1.001));
+  const modes = planner.planModes(DEFAULT_CUE);
+  assert.ok(modes.fastest.motion.every(speed => speed <= PIXEL_LIMIT * 1.001));
+  assert.ok(Math.max(...modes.joint.motion) > PIXEL_LIMIT * 1.25);
+  assert.ok(Math.max(...modes.fastest.jerk) < Math.max(...modes.joint.jerk) * 0.6);
   console.log('Filming cue, release, flash, repeatability, and image-space cap verified.');
 } finally {
   planner.delete();

@@ -17,7 +17,7 @@ function palette() {
   };
 }
 
-export function createPlots() {
+export function createPlots(onSeek) {
   let colors = palette();
   let data = null;  // { x, travel, speed, ratio: {...}, arcs: [[on, off]], target }
   const axis = () => ({
@@ -61,6 +61,18 @@ export function createPlots() {
     const cursor = document.createElement('div');
     cursor.className = 'cursor';
     u.over.append(cursor);
+    if (onSeek) {
+      let down = false;
+      const seekAt = (clientX) => {
+        if (!data) return;
+        const r = u.over.getBoundingClientRect();
+        const val = u.posToVal(Math.max(0, Math.min(r.width, clientX - r.left)), 'x');
+        if (Number.isFinite(val)) onSeek(Math.max(0, Math.min(data.x.at(-1), val)));
+      };
+      u.over.addEventListener('pointerdown', (e) => { down = true; u.over.setPointerCapture(e.pointerId); seekAt(e.clientX); });
+      u.over.addEventListener('pointermove', (e) => { if (down) seekAt(e.clientX); });
+      u.over.addEventListener('pointerup', (e) => { if (down) { down = false; u.over.releasePointerCapture(e.pointerId); } });
+    }
     return { u, cursor, el };
   }
 

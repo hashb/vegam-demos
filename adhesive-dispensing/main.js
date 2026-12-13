@@ -195,6 +195,15 @@ function drawChart() {
   ctx.textAlign = 'center';
   for (let i=0;i<=steps;i++)
     ctx.fillText(part === 'gearbox' ? Math.round(1000*i*tool.length/steps)+' mm' : (i*tool.length/steps).toFixed(2)+' m',x(i/steps),h-4);
+  ctx.save();
+  ctx.strokeStyle = color('muted');
+  ctx.setLineDash([5, 4]);
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(left, y(result.target));
+  ctx.lineTo(x(1), y(result.target));
+  ctx.stroke();
+  ctx.restore();
   for (const series of [joint, tool]) {
     ctx.beginPath();
     ctx.strokeStyle = color(series === tool ? 'blue' : 'orange');

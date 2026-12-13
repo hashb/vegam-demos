@@ -126,7 +126,28 @@ export function createPlanner({ vegam, vamp }) {
     }
   }
 
-  function timeMove(move, duration) {
+  function samplePlan(plan, spans, minimumDuration) {
+    const { t, q, qd, qdd, qddd } = plan.trajectory.sample(CONTROLLER_TICK);
+    const tau = model.inverseDynamics(q, qd, qdd);
+    const tool = chain.toolStates(q, qd, qdd, qddd);
+    const tcp = new Float64Array(t.length * 3);
+    const speed = new Float64Array(t.length), acceleration = new Float64Array(t.length);
+    const torque = Float64Array.from(tau, (value, i) => Math.abs(value) / UR5_TORQUE_LIMITS[i % DOF]);
+    const slow = new Uint8Array(t.length);
+    for (let i = 0; i < t.length; ++i) {
+      const j = i * 12;
+      tcp.set(tool.subarray(j, j + 3), i * 3);
+      slow[i] = inSlowZone(tool[j], tool[j + 1]);
+      speed[i] = Math.hypot(tool[j + 3], tool[j + 4], tool[j + 5]);
+      acceleration[i] = Math.hypot(tool[j + 6], tool[j + 7], tool[j + 8]);
+    }
+    return {
+      t, q, tcp, slow, speed, acceleration, torque, duration: plan.duration, minimum: minimumDuration,
+      windows: spans.map(([lo, hi]) => [plan.trajectory.timeAtPathPosition(lo), plan.trajectory.timeAtPathPosition(hi)]),
+    };
+  }
+
+  function timeMove(move, duration, includeMinimum = false) {
     const path = vegam.Path.blendedWaypoints(move.flat, DOF, BLEND);
     const limits = new vegam.Constraints();
     let minimum, timed;
@@ -148,25 +169,10 @@ export function createPlanner({ vegam, vamp }) {
         timed = vegam.plan(path, limits, { ...options, duration });
         if (!timed.ok) throw new Error(`${move.name}: ${timed.status} ${timed.message}`);
       }
-      const plan = timed ?? minimum;
-      const { t, q, qd, qdd, qddd } = plan.trajectory.sample(CONTROLLER_TICK);
-      const tau = model.inverseDynamics(q, qd, qdd);
-      const tool = chain.toolStates(q, qd, qdd, qddd);
-      const tcp = new Float64Array(t.length * 3);
-      const speed = new Float64Array(t.length), acceleration = new Float64Array(t.length);
-      const torque = Float64Array.from(tau, (value, i) => Math.abs(value) / UR5_TORQUE_LIMITS[i % DOF]);
-      const slow = new Uint8Array(t.length);
-      for (let i = 0; i < t.length; ++i) {
-        const j = i * 12;
-        tcp.set(tool.subarray(j, j + 3), i * 3);
-        slow[i] = inSlowZone(tool[j], tool[j + 1]);
-        speed[i] = Math.hypot(tool[j + 3], tool[j + 4], tool[j + 5]);
-        acceleration[i] = Math.hypot(tool[j + 6], tool[j + 7], tool[j + 8]);
-      }
-      return {
-        t, q, tcp, slow, speed, acceleration, torque, duration: plan.duration, minimum: minimum.duration,
-        windows: spans.map(([lo, hi]) => [plan.trajectory.timeAtPathPosition(lo), plan.trajectory.timeAtPathPosition(hi)]),
-      };
+      const primary = samplePlan(timed ?? minimum, spans, minimum.duration);
+      if (!includeMinimum) return primary;
+      const fastest = timed ? samplePlan(minimum, spans, minimum.duration) : primary;
+      return { primary, fastest };
     } finally {
       for (const plan of [minimum, timed]) {
         plan?.trajectory?.delete();
@@ -178,6 +184,38 @@ export function createPlanner({ vegam, vamp }) {
     }
   }
 
+  function assembleCycle(rawMoves, mass, machineCycle, paced) {
+    let start = 0;
+    const moves = rawMoves.map((result, index) => {
+      const move = geometry[index];
+      const name = !paced && index === 2 ? 'Exterior move' : move.name;
+      const end = start + result.duration;
+      const phase = { ...result, name, loaded: !!move.loaded, start, end };
+      if (!paced && index === 2) {
+        const minWindow = machineCycle + 2 * DOOR_TIME;
+        const wait = Math.max(0, minWindow - result.duration);
+        phase.idleWait = wait;
+        start = end + wait;
+      } else {
+        phase.idleWait = 0;
+        start = end + ([0, 3, 4, 5].includes(index) ? GRIP_DWELL : 0);
+      }
+      return phase;
+    });
+    const sync = moves[2];
+    const closeStart = sync.start;
+    const machineStart = closeStart + DOOR_TIME;
+    const machineEnd = machineStart + machineCycle;
+    const windowEnd = Math.max(sync.end, machineEnd + DOOR_TIME);
+    const openStart = windowEnd - DOOR_TIME;
+    return {
+      moves, mass, machineCycle, duration: start, paced,
+      closeStart, machineStart, machineEnd, openStart, openEnd: windowEnd,
+      delay: Math.max(0, openStart - machineEnd),
+      idleWait: sync.idleWait ?? 0,
+    };
+  }
+
   function planCycle(settings = {}) {
     const { mass, machineCycle } = { ...DEFAULT_SETTINGS, ...settings };
     if (!Number.isFinite(mass) || mass < MASS_RANGE[0] || mass > MASS_RANGE[1] ||
@@ -185,24 +223,37 @@ export function createPlanner({ vegam, vamp }) {
       throw new Error('Mass or CNC cycle time is outside the demo range');
     }
     geometry ??= buildGeometry();
-    let start = 0;
-    const moves = geometry.map((move, index) => {
+    const raw = geometry.map((move) => {
       setBlank(model, move.loaded ? mass : 0);
-      const result = timeMove(move, move.shutter ? machineCycle + 2 * DOOR_TIME : 0);
-      const end = start + result.duration;
-      const phase = { ...result, name: move.name, loaded: !!move.loaded, start, end };
-      start = end + ([0, 3, 4, 5].includes(index) ? GRIP_DWELL : 0);
-      return phase;
+      return timeMove(move, move.shutter ? machineCycle + 2 * DOOR_TIME : 0);
     });
-    const sync = moves[2];
-    const machineStart = sync.start + DOOR_TIME;
-    const machineEnd = machineStart + machineCycle;
-    const openStart = sync.end - DOOR_TIME;
+    return assembleCycle(raw, mass, machineCycle, true);
+  }
+
+  function planModes(settings = {}) {
+    const { mass, machineCycle } = { ...DEFAULT_SETTINGS, ...settings };
+    if (!Number.isFinite(mass) || mass < MASS_RANGE[0] || mass > MASS_RANGE[1] ||
+        !Number.isFinite(machineCycle) || machineCycle < CYCLE_RANGE[0] || machineCycle > CYCLE_RANGE[1]) {
+      throw new Error('Mass or CNC cycle time is outside the demo range');
+    }
+    geometry ??= buildGeometry();
+    const pacedRaw = [], rushRaw = [];
+    for (const move of geometry) {
+      setBlank(model, move.loaded ? mass : 0);
+      if (move.shutter) {
+        const { primary, fastest } = timeMove(move, machineCycle + 2 * DOOR_TIME, true);
+        pacedRaw.push(primary);
+        rushRaw.push(fastest);
+      } else {
+        const res = timeMove(move, 0);
+        pacedRaw.push(res);
+        rushRaw.push(res);
+      }
+    }
     return {
-      moves, mass, machineCycle, duration: start,
-      closeStart: sync.start, machineStart, machineEnd, openStart, openEnd: sync.end,
-      delay: Math.max(0, openStart - machineEnd),
+      paced: assembleCycle(pacedRaw, mass, machineCycle, true),
+      rush: assembleCycle(rushRaw, mass, machineCycle, false),
     };
   }
-  return { planCycle };
+  return { planCycle, planModes };
 }

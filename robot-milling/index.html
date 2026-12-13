@@ -3,36 +3,51 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Mill six passes across a clamped panel with a UR5 using vegam's pose-dependent tool deflection and cutting torque constraints.">
   <title>Robot milling · vegam demos</title>
-  <link rel="stylesheet" href="../theme.css">
-  <link rel="stylesheet" href="../machine-tending/style.css">
-  <link rel="stylesheet" href="style.css">
   <script src="../theme.js"></script>
+  <link rel="stylesheet" href="../theme.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 28'%3E%3Cpath fill='%231f5fbf' d='M0 3h8l6 13L23 3h9L14 27Z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/uplot@1.6.32/dist/uPlot.min.css">
+  <link rel="stylesheet" href="../shared/demo.css">
+  <link rel="stylesheet" href="style.css">
   <script type="importmap">
-    { "imports": {
-      "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js",
-      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
-    } }
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
+        "uplot": "https://cdn.jsdelivr.net/npm/uplot@1.6.32/dist/uPlot.esm.js"
+      }
+    }
   </script>
 </head>
-<body>
+<body data-tone="primary">
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-    <symbol id="icon-cube" viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3zM4 7.5l8 4.5 8-4.5M12 12v9"/></symbol>
-    <symbol id="icon-top" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><circle cx="12" cy="12" r="3"/></symbol>
-    <symbol id="icon-play" viewBox="0 0 24 24"><path fill="currentColor" d="m7 4 13 8-13 8Z"/></symbol>
-    <symbol id="icon-pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14M16 5v14"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-5m0-3v-.3"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3.5 5v5h5M4 10a8 8 0 1 1 1.5 7"/></symbol>
+    <symbol id="i-path" viewBox="0 0 24 24"><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="6" r="2.5"/><path d="M7.5 18H16a3 3 0 0 0 0-6H8a3 3 0 0 1 0-6h8.5"/></symbol>
+    <symbol id="i-cube" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7l9-5Zm0 20V12l9-5M3 7l9 5"/></symbol>
+    <symbol id="i-top" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="m7 4 13 8-13 8Z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14M16 5v14"/></symbol>
+    <symbol id="i-adapt" viewBox="0 0 24 24"><path d="M3 17c3-9 5-9 8-4s5 4 10-7"/><path d="M3 7h18" stroke-dasharray="3 3"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7Z"/></symbol>
+    <symbol id="i-sphere" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><ellipse cx="12" cy="12" rx="8" ry="3.2"/><ellipse cx="12" cy="12" rx="3.2" ry="8"/></symbol>
   </svg>
   <header>
     <a class="brand" href="../" aria-label="vegam demos">vegam</a>
     <h1>Robot milling</h1>
-    <a class="quiet" href="https://hashb.github.io/vegam-topp3-dev/" aria-label="Docs" target="_blank" rel="noopener">
-      <svg viewBox="0 0 24 24"><path d="M12 6c-3-2-6-2-10-1v14c4-3 9-1 10 1 1-2 6-4 10-1V5c-4-1-7-1-10 1v14"/></svg><span>Docs</span>
+    <button class="quiet" id="explain" type="button"><svg><use href="#i-info"/></svg><span>How it works</span></button>
+    <a class="quiet" href="https://hashb.github.io/vegam-topp3-dev/" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24"><path d="M12 6c-3-2-6-2-10-1v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1v14"/></svg><span>Docs</span>
     </a>
-    <a class="quiet" href="https://github.com/hashb/vegam-demos" aria-label="Source" target="_blank" rel="noopener">
+    <a class="quiet" href="https://github.com/hashb/vegam-demos" target="_blank" rel="noopener">
       <svg viewBox="0 0 24 24"><path d="m7.5 6-6 6 6 6m9-12 6 6-6 6M14 4l-4 16"/></svg><span>Source</span>
     </a>
     <button class="quiet" id="theme" type="button" aria-label="Change theme">
-      <svg viewBox="0 0 24 24" class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5M19 5l-1.5 1.5"/></svg>
+      <svg viewBox="0 0 24 24" class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
       <svg viewBox="0 0 24 24" class="moon"><path d="M20.5 14a9 9 0 0 1-10.6-10.6A9 9 0 1 0 20.5 14Z"/></svg>
     </button>
   </header>
@@ -40,59 +55,100 @@
     <section id="viewport" aria-label="3D milling cell">
       <canvas id="scene" aria-label="UR5 with a milling spindle. Drag to orbit, scroll to zoom."></canvas>
       <div class="scene-info">
-        <div class="eyebrow"><i id="lamp"></i><span id="active-mode">Adaptive feed</span></div>
-        <div id="robot-state">Preparing toolpath</div>
-        <div class="scene-legend" id="scene-legend">Feed rate · slow to fast</div>
+        <div class="eyebrow"><i class="dot" id="lamp"></i><span id="active-mode">Adaptive</span></div>
+        <div id="status">Preparing toolpath…</div>
+        <div id="note"></div>
       </div>
       <div class="views">
-        <button class="quiet" id="view" type="button" title="Reset 3D view" aria-label="Reset 3D view"><svg><use href="#icon-cube"/></svg></button>
-        <button class="quiet" id="overhead" type="button" title="Overhead view" aria-label="Overhead view"><svg><use href="#icon-top"/></svg></button>
+        <button id="orbit" type="button" title="Whole cell" aria-label="Whole cell"><svg><use href="#i-cube"/></svg></button>
+        <button id="overhead" type="button" title="Overhead view" aria-label="Overhead view"><svg><use href="#i-top"/></svg></button>
+        <span></span>
+        <label title="Show feed path"><input type="checkbox" id="show-feed" checked aria-label="Show feed path"><svg><use href="#i-path"/></svg></label>
+        <label title="Show compliance ellipsoid"><input type="checkbox" id="compliance" checked aria-label="Show compliance ellipsoid"><svg><use href="#i-sphere"/></svg></label>
+      </div>
+      <div class="scene-key" id="scene-key">
+        <span id="key-lo">0 mm/s</span>
+        <i class="bar feed" id="key-bar"></i>
+        <span id="key-hi">88 mm/s</span>
+        <small id="key-caption">feed rate</small>
       </div>
     </section>
+
     <div id="transport">
-      <button id="play" type="button" aria-label="Play" title="Play" disabled><svg><use href="#icon-play"/></svg></button>
-      <select id="playback" aria-label="Playback speed"><option value="1">1×</option><option value="4">4×</option><option value="8" selected>8×</option><option value="16">16×</option></select>
-      <input id="scrub" type="range" aria-label="Cycle time position" min="0" max="0" step="0.008" disabled>
-      <time id="elapsed">0.00 s</time>
+      <button id="pause" type="button" title="Pause (space)" aria-label="Pause" disabled><svg><use href="#i-pause"/></svg></button>
+      <select id="playback" aria-label="Playback speed" title="Playback speed">
+        <option value="1">1×</option><option value="4">4×</option>
+        <option value="8" selected>8×</option><option value="16">16×</option>
+      </select>
+      <div class="track" id="track"><div id="elapsed"></div></div>
+      <span class="clock"><b id="time">0.00</b> / <span id="duration">0.00</span> s</span>
+      <button id="restart" class="quiet" type="button" title="Restart passes" aria-label="Restart passes" disabled><svg><use href="#i-reset"/></svg><span>Restart</span></button>
     </div>
+
     <aside id="panel" aria-label="Milling profiles and settings">
-      <section>
+      <section class="compare">
         <h2>Feed strategy</h2>
-        <div class="modes" role="group" aria-label="Feed strategy">
-          <button type="button" data-mode="adaptive" aria-pressed="true">Adaptive</button>
-          <button type="button" data-mode="fixedSafe" aria-pressed="false">Conservative</button>
-          <button type="button" data-mode="fixedFast" aria-pressed="false">Fast fixed</button>
+        <div id="modes" class="cols-3" role="group" aria-label="Feed strategy">
+          <button type="button" data-mode="adaptive" aria-pressed="true"><svg><use href="#i-adapt"/></svg>Adaptive<small>deflection cap</small></button>
+          <button type="button" data-mode="fixedSafe" aria-pressed="false"><svg><use href="#i-lock"/></svg>Conservative<small>safe fixed feed</small></button>
+          <button type="button" data-mode="fixedFast" aria-pressed="false"><svg><use href="#i-bolt"/></svg>Fast fixed<small>88 mm/s max</small></button>
         </div>
-        <p id="status" role="status">Planning the milling passes…</p>
-        <table aria-label="Machining time and peak deflection">
-          <thead><tr><th>Profile</th><th>Time</th><th>Peak deflection</th></tr></thead>
-          <tbody id="comparison"></tbody>
+        <p id="insight" role="status">Planning the milling passes…</p>
+        <table class="cmp" aria-label="Machining time, feed and peak deflection">
+          <thead><tr><th>Strategy</th><th class="m-primary">Adaptive</th><th class="m-muted">Safe</th><th class="m-alt">Fast</th></tr></thead>
+          <tbody>
+            <tr><th>Cycle time</th><td id="t-adaptive">–</td><td id="t-fixedSafe">–</td><td id="t-fixedFast">–</td></tr>
+            <tr><th>Peak deflection</th><td id="e-adaptive">–</td><td id="e-fixedSafe">–</td><td id="e-fixedFast">–</td></tr>
+            <tr><th>Mean cut feed</th><td id="f-adaptive">–</td><td id="f-fixedSafe">–</td><td id="f-fixedFast">–</td></tr>
+            <tr><th>Peak torque</th><td id="q-adaptive">–</td><td id="q-fixedSafe">–</td><td id="q-fixedFast">–</td></tr>
+          </tbody>
         </table>
       </section>
-      <section>
-        <h2>Cutting model</h2>
+
+      <form id="settings">
+        <h2>Cutting model<button type="reset" class="quiet"><svg><use href="#i-reset"/></svg>Reset</button></h2>
         <label class="slider">Tolerance <input id="tolerance" type="range" step="0.005"><output id="tolerance-value" for="tolerance"></output></label>
-        <label class="slider">Cutting coefficient <input id="cuttingCoefficient" type="range" step="50"><output id="cuttingCoefficient-value" for="cuttingCoefficient"></output></label>
+        <label class="slider">Cutting coeff. <input id="cuttingCoefficient" type="range" step="50"><output id="cuttingCoefficient-value" for="cuttingCoefficient"></output></label>
         <label class="slider">Joint stiffness <input id="stiffnessScale" type="range" step="0.05"><output id="stiffnessScale-value" for="stiffnessScale"></output></label>
-        <p class="foot">The model estimates static deflection under a feed-dependent cutting force.</p>
-      </section>
-      <section>
-        <h2>View</h2>
-        <label class="check"><input type="checkbox" id="map"> Predicted error map</label>
-        <label class="check"><input type="checkbox" id="compliance" checked> Compliance ellipsoid <span>magnified</span></label>
-      </section>
+        <label class="switch">Predicted error map<input type="checkbox" id="map"></label>
+        <p class="foot">UR5 · C = J K⁻¹ Jᵀ compliance · cutting torque · TOPPRA · WebAssembly</p>
+        <p class="foot">Static deflection estimated under feed-proportional cutting force with rounded UR5 joint stiffnesses.</p>
+      </form>
     </aside>
-    <div id="plots">
-      <section>
-        <div class="plot-head"><h2>Cutting feed</h2><small>mm/s</small></div>
-        <canvas id="feed" aria-label="Cutting feed along each pass"></canvas>
-      </section>
-      <section>
-        <div class="plot-head"><h2>Predicted tool deflection</h2><small>mm</small></div>
-        <canvas id="error" aria-label="Predicted tool deflection compared with the selected tolerance"></canvas>
-      </section>
-    </div>
+
+    <section id="plots" aria-label="Cutting feed and predicted tool deflection">
+      <div class="plot-row">
+        <div>
+          <div class="plot-head">
+            <h2>Cutting feed <small>mm/s · engaged passes</small></h2>
+            <div class="legend">
+              <span class="key" style="--key: var(--series)">Feed rate</span>
+              <span class="key dash" style="--key: var(--return)" id="safe-feed-label">Safe fixed</span>
+            </div>
+          </div>
+          <div id="plot-feed"></div>
+        </div>
+        <div>
+          <div class="plot-head">
+            <h2>Predicted tool deflection <small>mm</small></h2>
+            <div class="legend">
+              <span class="key" style="--key: var(--series)">Deflection</span>
+              <span class="key dash" style="--key: var(--error)">Tolerance</span>
+            </div>
+          </div>
+          <div id="plot-error"></div>
+        </div>
+      </div>
+    </section>
   </main>
+
+  <dialog id="method">
+    <div class="dialog-head"><h2>Fast cuts where the arm is stiff</h2><button class="quiet close" type="button" aria-label="Close explanation"><svg><use href="#i-close"/></svg></button></div>
+    <p>An articulated robot arm is much stiffer close to its base than outstretched at full reach. Across these six milling passes (from Pass 1 near the pedestal out to Pass 6 at the far edge of the clamped panel), the tool's Cartesian compliance matrix <code>C(q) = J(q) K⁻¹ J(q)ᵀ</code> grows substantially—shown magnified by the translucent blue ellipsoid at the cutter.</p>
+    <p>Under a feed-proportional cutting force <code>F = −k<sub>c</sub> v</code>, static tool deflection <code>δ = C(q) F</code> scales linearly with path speed <code>s'</code>. The C++ extension (<code>ext/tool_deflection.hpp</code>) turns <code>‖δ‖ ≤ tol</code> into an exact upper bound on <code>s'²</code> at every solver gridpoint, while <code>limits.cuttingTorque</code> adds the cutting reaction torque <code>Jᵀ F</code> directly to the motor torque constraints.</p>
+    <p><b class="m-primary">Adaptive</b> holds deflection right at the tolerance ceiling across all six passes—milling quickly on the stiff inner passes and smoothly tapering feed as the arm extends—while retracting at full 550 mm/s air speed between passes.</p>
+    <p><b class="m-muted">Conservative</b> picks one constant feed safe for the worst-case outstretched reach (Pass 6), leaving performance on the table across Passes 1–5. <b class="m-alt">Fast fixed</b> mills at the full 88 mm/s cap everywhere, deflecting more than 2× past the tolerance.</p>
+  </dialog>
   <script type="module" src="main.js"></script>
 </body>
 </html>

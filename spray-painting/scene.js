@@ -3,6 +3,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
+import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { TCP_OFFSET, UR5_CHAIN, linkPoses } from '../bin-picking/kinematics.js';
 import { DOOR, SEDAN, STANDOFF } from './cell.js';
 import { COLS, ROWS, createFilm, paintPixels } from './coating.js';
@@ -30,9 +33,9 @@ export async function createScene(canvas) {
   orbit.minDistance = 0.52;
   orbit.maxDistance = 8;
   function setView(close = false) {
-    orbit.target.set(close ? 0.84 : 1.05, close ? 0 : 0.24, close ? DOOR.z : 0.93);
-    if (close) camera.position.set(-0.16, -0.94, 1.52);
-    else camera.position.set(-3.08, -4.02, 2.62);
+    orbit.target.set(close ? 0.84 : 1.02, close ? 0 : 0.22, close ? DOOR.z : 0.94);
+    if (close) camera.position.set(-0.22, -0.96, 1.44);
+    else camera.position.set(-2.65, -3.55, 2.38);
     orbit.update();
   }
   setView();
@@ -201,8 +204,42 @@ export async function createScene(canvas) {
   }));
   mist.frustumCulled = false;
   gun.add(mist);
+  // 3D raster toolpath: spray passes in active mode color, rounded turnarounds muted.
+  let pathVisible = true;
+  const sprayPathMat = new LineMaterial({ linewidth: 2.3, toneMapped: false });
+  const turnPathMat = new LineMaterial({ linewidth: 1.4, transparent: true, opacity: 0.55, toneMapped: false });
+  const sprayPath = new LineSegments2(new LineSegmentsGeometry(), sprayPathMat);
+  const turnPath = new LineSegments2(new LineSegmentsGeometry(), turnPathMat);
+  sprayPath.visible = turnPath.visible = false;
+  scene.add(sprayPath, turnPath);
+
   let through;
-  function setProfile(move) { through = createFilm(move); }
+  function setProfile(move) {
+    through = createFilm(move);
+    const onSegs = [], offSegs = [];
+    const n = move.t.length;
+    const step = Math.max(1, Math.floor(n / 600));
+    for (let i = 0; i < n - 1; i += step) {
+      const j = Math.min(i + step, n - 1);
+      const tMid = 0.5 * (move.t[i] + move.t[j]);
+      const spraying = move.passes.some(([a, b]) => tMid >= a && tMid <= b);
+      (spraying ? onSegs : offSegs).push(
+        move.xyz[3 * i], move.xyz[3 * i + 1], move.xyz[3 * i + 2],
+        move.xyz[3 * j], move.xyz[3 * j + 1], move.xyz[3 * j + 2],
+      );
+    }
+    for (const [line, segs] of [[sprayPath, onSegs], [turnPath, offSegs]]) {
+      line.geometry.dispose();
+      line.geometry = new LineSegmentsGeometry();
+      line.userData.hasData = segs.length > 0;
+      line.visible = pathVisible && line.userData.hasData;
+      if (line.userData.hasData) line.geometry.setPositions(segs);
+    }
+  }
+  function showPath(v) {
+    pathVisible = v;
+    for (const line of [sprayPath, turnPath]) line.visible = v && !!line.userData.hasData;
+  }
   function setFrame(move, sample, spraying, map) {
     const { links: poses, flange } = linkPoses(move.q.subarray(sample * 6, sample * 6 + 6));
     links.forEach((link, i) => { link.matrix.set(...poses[i]); link.matrixWorldNeedsUpdate = true; });
@@ -215,12 +252,14 @@ export async function createScene(canvas) {
     texture.needsUpdate = true;
   }
   function applyTheme() {
-    const style = getComputedStyle(document.documentElement);
+    const style = getComputedStyle(document.body);
     const get = name => style.getPropertyValue(name).trim();
     scene.background.set(get('--scene'));
     scene.fog.color.copy(scene.background);
     floor.material.color.set(get('--floor'));
     grid.material.color.set(get('--floor-grid'));
+    sprayPathMat.color.set(get('--series') || get('--series-vegam'));
+    turnPathMat.color.set(get('--muted'));
   }
   window.addEventListener('themechange', applyTheme);
   applyTheme();
@@ -235,5 +274,5 @@ export async function createScene(canvas) {
     else camera.clearViewOffset();
     camera.updateProjectionMatrix();
   }).observe(canvas);
-  return { setView, setProfile, setFrame, render() { orbit.update(); renderer.render(scene, camera); } };
+  return { setView, setProfile, showPath, applyTheme, setFrame, render() { orbit.update(); renderer.render(scene, camera); } };
 }

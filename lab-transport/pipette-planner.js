@@ -67,8 +67,10 @@ export function createPipettePlanner(vegam) {
       if (!result.ok) throw new Error(`${result.status}: ${result.message}`);
       const { t, s, q, qd, qdd, qddd } = result.trajectory.sample(PIPETTE_SAMPLE_DT);
       const tool = tip.toolStates(q, qd, qdd, qddd);
+      const speed = Float64Array.from(t, (_, i) => Math.hypot(tool[12 * i + 3], tool[12 * i + 4], tool[12 * i + 5]));
+      const accel = Float64Array.from(t, (_, i) => Math.hypot(tool[12 * i + 6], tool[12 * i + 7], tool[12 * i + 8]));
       const jerk = Float64Array.from(t, (_, i) => Math.hypot(tool[12 * i + 9], tool[12 * i + 10], tool[12 * i + 11]));
-      return { t, s, q, tool, jerk, duration: result.duration, drip: loaded ? dripCue(t, tool, jerk) : null };
+      return { t, s, q, tool, speed, accel, jerk, duration: result.duration, drip: loaded ? dripCue(t, tool, jerk) : null };
     } finally {
       result?.trajectory?.delete();
       result?.bestAttempt?.delete();

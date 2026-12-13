@@ -7,9 +7,18 @@ const ready = Promise.all([createVegam(), createVamp()])
 
 self.onmessage = async ({ data: { id, settings } }) => {
   try {
-    const plan = (await ready).planCycle(settings);
-    const buffers = plan.moves.flatMap(move => Object.values(move).filter(ArrayBuffer.isView).map(view => view.buffer));
-    self.postMessage({ id, plan }, buffers);
+    const t0 = performance.now();
+    const plans = (await ready).planModes(settings);
+    const ms = performance.now() - t0;
+    const buffers = new Set();
+    for (const plan of [plans.paced, plans.rush]) {
+      for (const move of plan.moves) {
+        for (const value of Object.values(move)) {
+          if (ArrayBuffer.isView(value)) buffers.add(value.buffer);
+        }
+      }
+    }
+    self.postMessage({ id, plans, ms }, [...buffers]);
   } catch (error) {
     self.postMessage({ id, error: error.message });
   }

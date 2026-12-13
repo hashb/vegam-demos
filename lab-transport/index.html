@@ -3,97 +3,156 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Cap translational jerk at the tip of a 20 mL pipette with vegam's ToolJerkNorm constraint.">
   <title>Pipette transfer · Lab transport · vegam demos</title>
-  <link rel="stylesheet" href="../theme.css">
-  <link rel="stylesheet" href="../machine-tending/style.css">
-  <link rel="stylesheet" href="style.css">
   <script src="../theme.js"></script>
+  <link rel="stylesheet" href="../theme.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 28'%3E%3Cpath fill='%231f5fbf' d='M0 3h8l6 13L23 3h9L14 27Z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/uplot@1.6.32/dist/uPlot.min.css">
+  <link rel="stylesheet" href="../shared/demo.css">
+  <link rel="stylesheet" href="style.css">
   <script type="importmap">
-    { "imports": {
-      "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js",
-      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
-    } }
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
+        "uplot": "https://cdn.jsdelivr.net/npm/uplot@1.6.32/dist/uPlot.esm.js"
+      }
+    }
   </script>
 </head>
-<body>
+<body data-tone="primary">
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-    <symbol id="icon-cube" viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3zM4 7.5l8 4.5 8-4.5M12 12v9"/></symbol>
-    <symbol id="icon-zoom" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="m14.5 14.5 5 5M7 10h6m-3-3v6"/></symbol>
-    <symbol id="icon-play" viewBox="0 0 24 24"><path fill="currentColor" d="m7 4 13 8-13 8Z"/></symbol>
-    <symbol id="icon-pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14M16 5v14"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-5m0-3v-.3"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3.5 5v5h5M4 10a8 8 0 1 1 1.5 7"/></symbol>
+    <symbol id="i-path" viewBox="0 0 24 24"><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="6" r="2.5"/><path d="M7.5 18H16a3 3 0 0 0 0-6H8a3 3 0 0 1 0-6h8.5"/></symbol>
+    <symbol id="i-cube" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7l9-5Zm0 20V12l9-5M3 7l9 5"/></symbol>
+    <symbol id="i-zoom" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5M10.5 8v5M8 10.5h5"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="m7 4 13 8-13 8Z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14M16 5v14"/></symbol>
+    <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 3c4 5.2 6 8.3 6 11a6 6 0 1 1-12 0c0-2.7 2-5.8 6-11Z"/></symbol>
+    <symbol id="i-rack" viewBox="0 0 24 24"><path d="M4 8h16M4 18h16M7 4v14m5-14v14m5-14v14"/></symbol>
+    <symbol id="i-smooth" viewBox="0 0 24 24"><path d="M2 16h3c5 0 4-10 9-10s3 10 8 10"/></symbol>
+    <symbol id="i-joint" viewBox="0 0 24 24"><circle cx="7" cy="17" r="3"/><circle cx="17" cy="7" r="3"/><path d="m9 15 6-6"/></symbol>
   </svg>
   <header>
     <a class="brand" href="../" aria-label="vegam demos">vegam</a>
     <h1>Lab transport</h1>
-    <a class="quiet" href="https://hashb.github.io/vegam-topp3-dev/" aria-label="Docs" target="_blank" rel="noopener">
-      <svg viewBox="0 0 24 24"><path d="M12 6c-3-2-6-2-10-1v14c4-3 9-1 10 1 1-2 6-4 10-1V5c-4-1-7-1-10 1v14"/></svg><span>Docs</span>
+    <button class="quiet" id="explain" type="button"><svg><use href="#i-info"/></svg><span>How it works</span></button>
+    <a class="quiet" href="https://hashb.github.io/vegam-topp3-dev/" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24"><path d="M12 6c-3-2-6-2-10-1v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1v14"/></svg><span>Docs</span>
     </a>
-    <a class="quiet" href="https://github.com/hashb/vegam-demos" aria-label="Source" target="_blank" rel="noopener">
+    <a class="quiet" href="https://github.com/hashb/vegam-demos" target="_blank" rel="noopener">
       <svg viewBox="0 0 24 24"><path d="m7.5 6-6 6 6 6m9-12 6 6-6 6M14 4l-4 16"/></svg><span>Source</span>
     </a>
     <button class="quiet" id="theme" type="button" aria-label="Change theme">
-      <svg viewBox="0 0 24 24" class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5M19 5l-1.5 1.5"/></svg>
+      <svg viewBox="0 0 24 24" class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
       <svg viewBox="0 0 24 24" class="moon"><path d="M20.5 14a9 9 0 0 1-10.6-10.6A9 9 0 1 0 20.5 14Z"/></svg>
     </button>
   </header>
-  <nav class="lab-examples" aria-label="Lab examples">
-    <a href="./" aria-current="page">1. Pipette transfer</a>
-    <a href="rack.html">2. Tube rack</a>
-  </nav>
   <main>
     <section id="viewport" aria-label="3D pipette transfer cell">
       <canvas id="scene" aria-label="UR5 holding a powered controller and a 20 mL pipette. Drag to orbit, scroll to zoom."></canvas>
       <div class="scene-info">
-        <div class="eyebrow"><i id="lamp"></i><span id="active-mode">Tip jerk limit</span></div>
-        <div id="robot-state">Preparing cycle</div>
+        <div class="eyebrow"><i class="dot" id="lamp"></i><span id="active-mode">Tip jerk limit</span></div>
+        <div id="status">Loading the lab bench…</div>
+        <div id="note"></div>
       </div>
       <div class="views">
-        <button class="quiet" id="view" type="button" title="Reset 3D view" aria-label="Reset 3D view"><svg><use href="#icon-cube"/></svg></button>
-        <button class="quiet" id="inspect-tip" type="button" title="Follow the pipette tip close up" aria-label="Follow the pipette tip close up" aria-pressed="false"><svg><use href="#icon-zoom"/></svg></button>
+        <button id="orbit" type="button" title="Reset 3D view" aria-label="Reset 3D view"><svg><use href="#i-cube"/></svg></button>
+        <button id="inspect-tip" type="button" title="Follow pipette tip close up" aria-label="Follow pipette tip close up" aria-pressed="false"><svg><use href="#i-zoom"/></svg></button>
+        <span></span>
+        <label title="Show tip path"><input type="checkbox" id="show-path" checked aria-label="Show tip path"><svg><use href="#i-path"/></svg></label>
+      </div>
+      <div class="scene-key">
+        <span class="swatch" style="--sw: var(--series)">Loaded transfer</span>
+        <span class="swatch" style="--sw: var(--muted)">Empty return</span>
       </div>
     </section>
+
     <div id="transport">
-      <button id="play" type="button" aria-label="Play" title="Play" disabled><svg><use href="#icon-play"/></svg></button>
-      <input id="scrub" type="range" aria-label="Cycle time position" min="0" max="0" step="0.004" disabled>
-      <time id="elapsed">0.00 s</time>
+      <button id="pause" type="button" title="Pause (space)" aria-label="Pause" disabled><svg><use href="#i-pause"/></svg></button>
+      <select id="playback" aria-label="Playback speed" title="Playback speed">
+        <option value="0.25">¼×</option><option value="0.5">½×</option>
+        <option value="1" selected>1×</option><option value="2">2×</option>
+      </select>
+      <div class="track" id="track"><div id="elapsed"></div></div>
+      <span class="clock"><b id="time">0.00</b> / <span id="duration">0.00</span> s</span>
+      <button id="restart" class="quiet" type="button" title="Restart cycle" aria-label="Restart cycle" disabled><svg><use href="#i-reset"/></svg><span>Restart</span></button>
     </div>
-    <aside id="panel" aria-label="Plan comparison and settings">
+
+    <aside id="panel" aria-label="Lab experiment, plan comparison and settings">
       <section>
-        <h2>Motion constraints</h2>
-        <div class="modes" role="group" aria-label="Motion constraints">
-          <button type="button" data-mode="protected" aria-pressed="true">Tip jerk limit</button>
-          <button type="button" data-mode="baseline" aria-pressed="false">Joint limits</button>
+        <h2>Lab task</h2>
+        <div class="switcher" role="navigation" aria-label="Lab transport tasks">
+          <a href="./" aria-current="page"><svg><use href="#i-drop"/></svg>Pipette</a>
+          <a href="rack.html"><svg><use href="#i-rack"/></svg>Tube rack</a>
         </div>
-        <p id="status" role="status">Planning the transfer…</p>
-        <table aria-label="Pipette transfer comparison">
-          <thead><tr><th>Loaded move</th><th>Tip jerk limit</th><th>Joint limits</th></tr></thead>
+      </section>
+
+      <section class="compare">
+        <h2>Motion constraints</h2>
+        <div id="modes" role="group" aria-label="Motion constraints">
+          <button type="button" data-mode="protected" aria-pressed="true"><svg><use href="#i-smooth"/></svg>Tip jerk limit<small>ToolJerkNorm at tip</small></button>
+          <button type="button" data-mode="baseline" aria-pressed="false"><svg><use href="#i-joint"/></svg>Joint limits<small>ignores lever arm</small></button>
+        </div>
+        <p id="insight" role="status">Planning the transfer…</p>
+        <table class="cmp" aria-label="Pipette transfer comparison">
+          <thead><tr><th>Loaded move</th><th class="m-primary">Tip jerk</th><th class="m-alt">Joints</th></tr></thead>
           <tbody>
-            <tr><th>Travel time</th><td id="safe-time">—</td><td id="fast-time">—</td></tr>
-            <tr><th>Peak tip jerk</th><td id="safe-jerk">—</td><td id="fast-jerk">—</td></tr>
-            <tr><th>Illustrative drip cue</th><td id="safe-drip">—</td><td id="fast-drip">—</td></tr>
+            <tr><th>Travel time</th><td id="safe-time">–</td><td id="fast-time">–</td></tr>
+            <tr><th>Peak tip jerk</th><td id="safe-jerk">–</td><td id="fast-jerk">–</td></tr>
+            <tr><th>Peak tip accel.</th><td id="safe-accel">–</td><td id="fast-accel">–</td></tr>
+            <tr title="Illustrative cue for sustained high tip jerk above the bench"><th>Drip cue</th><td id="safe-drip">–</td><td id="fast-drip">–</td></tr>
           </tbody>
         </table>
       </section>
-      <section aria-labelledby="settings">
-        <h2 id="settings">Cell</h2>
+
+      <form id="settings">
+        <h2>Cell<button type="reset" class="quiet"><svg><use href="#i-reset"/></svg>Reset</button></h2>
         <label class="slider">Tip jerk cap <input id="tip-jerk" type="range" step="1"><output id="tip-jerk-value" for="tip-jerk"></output></label>
-        <p class="foot">20 mL graduated pipette · Powered controller</p>
-        <p class="foot">The drop cue illustrates sustained high jerk during transit. It uses a demonstration threshold.</p>
-      </section>
+        <div id="phase-track" class="phase-pills" aria-label="Jump to transfer phase"></div>
+        <div class="phase-status"><span id="phase-detail">–</span></div>
+        <p class="foot">UR5 · 20 mL graduated glass pipette (515 mm below flange) · TOPPRA3 · WebAssembly</p>
+        <p class="foot">The drip cue uses an illustrative filtered-jerk threshold (28 m/s³) above the bench for motion comparison.</p>
+      </form>
     </aside>
-    <div id="plots" class="pipette-plots">
-      <section aria-labelledby="tip-label">
-        <div class="plot-head"><h2 id="tip-label">Pipette tip jerk</h2><small>m/s³ during loaded transfer</small></div>
-        <div class="plot-legend"><span>Planned tip jerk</span><span class="capacity">Selected cap</span></div>
-        <canvas id="tip-plot" aria-label="Three-dimensional jerk magnitude at the pipette tip, with the selected limit"></canvas>
-      </section>
-      <section aria-labelledby="phase-label">
-        <div class="plot-head"><h2 id="phase-label">Transfer sequence</h2></div>
-        <div id="phase-track" aria-label="Cycle phases"></div>
-        <p id="phase-detail" class="foot">—</p>
-      </section>
-    </div>
+
+    <section id="plots" aria-label="Pipette tip jerk and acceleration during loaded transfer">
+      <div class="plot-row">
+        <div>
+          <div class="plot-head">
+            <h2>Pipette tip jerk <small>m/s³ · loaded transfer</small></h2>
+            <div class="legend">
+              <span class="key" style="--key: var(--series)">Tip jerk</span>
+              <span class="key dash" style="--key: var(--return)">Selected cap</span>
+              <span class="key dash" style="--key: var(--error)">Drip cue</span>
+            </div>
+          </div>
+          <div id="plot-jerk"></div>
+        </div>
+        <div>
+          <div class="plot-head">
+            <h2>Tip acceleration <small>m/s² · loaded transfer</small></h2>
+            <div class="legend">
+              <span class="key" style="--key: var(--series)">Active</span>
+              <span class="key dash faint" style="--key: var(--muted)" id="accel-ref-label">Joint limits</span>
+            </div>
+          </div>
+          <div id="plot-accel"></div>
+        </div>
+      </div>
+    </section>
   </main>
+
+  <dialog id="method">
+    <div class="dialog-head"><h2>Controlling jerk at a long tool tip</h2><button class="quiet close" type="button" aria-label="Close explanation"><svg><use href="#i-close"/></svg></button></div>
+    <p>A UR5 holds a powered controller and a 20 mL glass graduated pipette whose glass nozzle reaches <b>515 mm below the robot flange</b>. The arm draws 20 mL from the source beaker, carries it across the bench, dispenses into the receiver beaker, and returns empty.</p>
+    <p><b class="m-alt">Joint limits</b> alone allow standard UR5 joint velocities, accelerations, and jerks. Because the pipette acts as a long lever arm, small wrist accelerations and jerks amplify at the glass nozzle—spiking past <b>125 m/s³</b> and jolting the held liquid column.</p>
+    <p><b class="m-primary">Tip jerk limit</b> appends a fixed transform to vegam's <code>SerialChain</code> at the exact glass nozzle tip and enforces <code>limits.toolJerkNorm(tip, cap)</code> during the loaded move with <b>TOPPRA3</b>. Tip jerk rides cleanly at the selected cap (briefly dipping toward zero whenever the 3D jerk vector reverses direction) and rounds the tip acceleration profile into smooth S-curves, while the empty return runs unthrottled.</p>
+    <p>Every move is checked against the stainless bench and lab instruments with VAMP. The drip indicator triggers on an illustrative low-pass-filtered tip jerk threshold (28 m/s³) above the bench to visualize the difference; it is not a fitted fluid-detachment model.</p>
+  </dialog>
   <script type="module" src="pipette-main.js"></script>
 </body>
 </html>

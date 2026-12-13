@@ -3,6 +3,9 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
+import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { TCP_OFFSET, UR5_CHAIN, linkPoses } from '../bin-picking/kinematics.js';
 import { BENCH, DOCK_HEIGHT, INSTRUMENTS, RACK, STATIONS } from './cell.js';
 import { CUP } from './liquid.js';
@@ -36,9 +39,9 @@ export async function createScene(canvas, { pipette = false } = {}) {
   const cameraShift = new THREE.Vector3();
   function resetView() {
     inspecting = false;
-    orbit.minDistance = 0.75;
-    orbit.target.set(0.46, 0.01, pipette ? 1.03 : 0.87);
-    camera.position.set(-1.38, -1.87, pipette ? 1.83 : 1.59);
+    orbit.minDistance = 0.65;
+    orbit.target.set(0.49, 0.02, pipette ? 1.04 : 0.92);
+    camera.position.set(-0.88, -1.96, pipette ? 1.76 : 1.56);
     orbit.update();
   }
   resetView();
@@ -153,13 +156,50 @@ export async function createScene(canvas, { pipette = false } = {}) {
     for (const y of [-0.077, 0.077]) cylinder(scene, 0.008, 0.006, graphite, [x, y, 0.023]);
   }
 
+  let pathVisible = true;
+  const carryMat = new LineMaterial({ linewidth: 2.4, toneMapped: false });
+  const emptyMat = new LineMaterial({ linewidth: 1.4, transparent: true, opacity: 0.45, toneMapped: false });
+  const carryPath = new LineSegments2(new LineSegmentsGeometry(), carryMat);
+  const emptyPath = new LineSegments2(new LineSegmentsGeometry(), emptyMat);
+  carryPath.visible = emptyPath.visible = false;
+  scene.add(carryPath, emptyPath);
+
+  function toSegments(pts, stride = 3) {
+    const out = [];
+    const n = Math.floor(pts.length / stride);
+    const step = Math.max(1, Math.floor(n / 180));
+    for (let i = 0; i < n - 1; i += step) {
+      const j = Math.min(i + step, n - 1);
+      out.push(pts[i * stride], pts[i * stride + 1], pts[i * stride + 2],
+        pts[j * stride], pts[j * stride + 1], pts[j * stride + 2]);
+    }
+    return out;
+  }
+
+  function setPath(carryPts, returnPts, stride = 3) {
+    for (const [line, pts] of [[carryPath, carryPts], [emptyPath, returnPts]]) {
+      line.geometry.dispose();
+      line.geometry = new LineSegmentsGeometry();
+      const segs = pts ? toSegments(pts, stride) : [];
+      line.userData.hasData = segs.length > 0;
+      line.visible = pathVisible && line.userData.hasData;
+      if (line.userData.hasData) line.geometry.setPositions(segs);
+    }
+  }
+  function showPath(v) {
+    pathVisible = v;
+    for (const line of [carryPath, emptyPath]) line.visible = v && !!line.userData.hasData;
+  }
+
   function applyTheme() {
-    const css = getComputedStyle(document.documentElement);
+    const css = getComputedStyle(document.body);
     const color = name => css.getPropertyValue(name).trim();
     scene.background.set(color('--scene'));
     scene.fog.color.copy(scene.background);
     floor.material.color.set(color('--floor'));
     grid.material.color.set(color('--floor-grid'));
+    carryMat.color.set(color('--series') || color('--series-vegam'));
+    emptyMat.color.set(color('--muted'));
   }
   window.addEventListener('themechange', applyTheme);
   applyTheme();
@@ -176,7 +216,7 @@ export async function createScene(canvas, { pipette = false } = {}) {
     links.forEach((link, i) => { link.matrix.set(...poses[i]); link.matrixWorldNeedsUpdate = true; });
     return { flange, tcp };
   }
-  const common = { resetView, render() { orbit.update(); renderer.render(scene, camera); } };
+  const common = { resetView, setPath, showPath, applyTheme, render() { orbit.update(); renderer.render(scene, camera); } };
   if (pipette) return { ...common, ...createPipetteTools({ scene, beaker: labware, mesh, box, cylinder, mat, setRobot, tracking }) };
 
   const dockTop = mat(0x60797c, 0.05);
@@ -225,7 +265,7 @@ export async function createScene(canvas, { pipette = false } = {}) {
 
   // All six open tubes use the same calculated free surface at the rack's
   // origin. The glass and polypropylene rack stay in the original GLB meshes.
-  const water = new THREE.MeshPhysicalMaterial({ color: 0x74b7c0, roughness: 0.15, metalness: 0, clearcoat: 0.5 });
+  const water = new THREE.MeshPhysicalMaterial({ color: 0x1e84ba, roughness: 0.14, metalness: 0, clearcoat: 0.65 });
   const r = CUP.radius * 0.98;
   const waterGeo = new THREE.LatheGeometry([
     new THREE.Vector2(0, 0), new THREE.Vector2(r * 0.60, 0.0015), new THREE.Vector2(r, 0.007),
@@ -259,7 +299,16 @@ export async function createScene(canvas, { pipette = false } = {}) {
   }
   function inspectRack() { tracking.start(rackPoint(), rackCameraOffset); }
 
-  function setFrame(q, parkedAt, depth, sx, sy, opening) {
+  // Visual spill puddle on the bench below the rack when water overflows in Joint limits mode.
+  const puddleMat = new THREE.MeshPhysicalMaterial({ color: 0x1e84ba, roughness: 0.12, transparent: true, opacity: 0.65, depthWrite: false });
+  const puddles = Array.from({ length: 6 }, () => {
+    const p = mesh(scene, new THREE.CircleGeometry(0.018, 24), puddleMat, [0, 0, BENCH.top + 0.0007]);
+    p.castShadow = false;
+    p.visible = false;
+    return p;
+  });
+
+  function setFrame(q, parkedAt, depth, sx, sy, opening, spillSpots = []) {
     const { flange, tcp } = setRobot(q);
     gripper.matrix.set(...flange);
     gripper.matrixWorldNeedsUpdate = true;
@@ -273,6 +322,14 @@ export async function createScene(canvas, { pipette = false } = {}) {
     }
     waterPositions.needsUpdate = true;
     waterGeo.computeVertexNormals();
+    puddles.forEach((p, idx) => {
+      const s = spillSpots[idx];
+      p.visible = !!s;
+      if (s) {
+        p.position.set(s.x, s.y, BENCH.top + 0.0007);
+        p.scale.setScalar(s.scale);
+      }
+    });
     tracking.update(rackPoint());
   }
 

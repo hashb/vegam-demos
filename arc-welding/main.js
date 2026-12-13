@@ -171,7 +171,10 @@ function colorStations(plan, bySpeed) {
 
 async function main() {
   status('Loading the robot and the WebAssembly planner…');
-  const plots = createPlots();
+  let current = null;      // the plan being played
+  let t = 0, hold = 0;     // time in the plan, pause at the end
+  let paused = false, playback = 4;
+  const plots = createPlots((at) => { if (!current) return; t = at; hold = 0; });
   const workers = Object.fromEntries(MODES.map((m) => [m, createWorker()]));
   const view = await createScene($('scene'));
   const infos = await Promise.all(MODES.map((m) => workers[m].ready));
@@ -181,9 +184,6 @@ async function main() {
   let mode = 'frame';
   let plans = {};          // mode -> prepared plan, for the current settings
   let generation = 0;
-  let current = null;      // the plan being played
-  let t = 0, hold = 0;     // time in the plan, pause at the end
-  let paused = false, playback = 4;
   const q = new Array(DOF).fill(0);
 
   function insight() { $('insight').innerHTML = INSIGHT[mode]; }

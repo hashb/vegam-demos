@@ -138,9 +138,10 @@ The RNEA torque model includes the selected blank mass during the load and
 unload moves.
 
 The exterior move uses vegam's `duration` to finish as the shutter opens,
-with motion rounded to 4 ms controller ticks. If the cut finishes before
-the robot can return, the timeline shows the extra wait before reopening.
-Scrub the timeline to inspect the synchronized motion and per-joint torque.
+with motion rounded to 4 ms controller ticks. Compare **Paced to CNC** against
+**Rush & wait** (running the exterior move at minimum time and waiting idle
+at the closed shutter), and inspect the synchronized timeline, doorway tool
+speed, and per-joint torque.
 
 </td>
 </tr>
@@ -152,12 +153,13 @@ Scrub the timeline to inspect the synchronized motion and per-joint torque.
 
 1. [Pipette transfer](lab-transport/) draws 20 mL of water, carries it to a
    second beaker, dispenses and returns empty. Compare joint limits alone
-   with `ToolJerkNorm` applied at the end of the pipette. The plot shows
-   planned tip jerk during the loaded move. The drop cue uses an
-   illustrative threshold for sustained tip jerk.
+   with `ToolJerkNorm` applied at the glass nozzle tip (515 mm below the
+   flange). The plots show tip jerk and tip acceleration during the loaded
+   transfer; the drop cue uses an illustrative threshold for sustained tip jerk.
 2. [Tube rack](lab-transport/rack.html) carries six open tubes to an analyzer
    dock. Compare joint limits alone with a tray-frame friction cone and a
-   tool jerk limit. The plots show available friction and estimated spill.
+   tool jerk limit. The plots show lateral tray acceleration against the moving
+   friction cone and liquid wave height at the 3.5 mm tube rim.
 
 </td>
 </tr>
@@ -201,13 +203,13 @@ model estimates the coating thickness and shows where it meets the target.
 ### Motion-control filming
 
 [Film a strawberry splash](https://hashb.github.io/vegam-demos/motion-control-filming/)
-with a UR5 camera rig. The planner stretches the trajectory to reach the
-hero pose and fire the flash at the selected cue. The timeline shows
-when to release the strawberry and reports the earliest feasible cue.
+with a UR5 camera rig. Compare **Cue-timed** (`duration` scaling to hit the
+selected splash cue), **Fastest sharp** (earliest feasible cue under image-space
+blur, angular rate, and tool jerk caps), and **Joints only** (unconstrained).
 
-Watch the robot and camera feed side by side. The camera view estimates
-motion blur from image-space velocity at the subject. The planner also
-limits camera angular velocity, angular acceleration, and tool jerk.
+Watch the robot cell and cinema camera feed side by side. The camera view
+simulates motion blur from image-space velocity at the subject, and the plots
+show camera blur and tool jerk against their limits.
 
 </td>
 </tr>
@@ -219,6 +221,7 @@ limits camera angular velocity, angular acceleration, and tool jerk.
   `inspection/`, `machine-tending/`, `lab-transport/`, `robot-milling/`,
   `spray-painting/`, `motion-control-filming/`: the demos. The planners run
   in web workers and in Node.js.
+- `shared/`: shared demo layout styles and uPlot chart helpers.
 - `ext/`: C++ extensions built into the vegam module without changing vegam
   (dynamics, torque limits, suction grip, tool-frame limits, image-space
   velocity, tray friction, tool deflection). See [`ext/README.md`](ext/README.md).
