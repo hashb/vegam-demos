@@ -8,9 +8,9 @@ WebAssembly. **[Open the demos](https://hashb.github.io/vegam-demos/)**
 The demos run client-side, with planning in WebAssembly and three.js for
 the scenes. The site is plain ES modules with no build step.
 
-The [native benchmarks](benchmarks/) measure solve time and trajectory quality.
-The [three-way TOPPRA comparison](benchmarks/toppra_comparison/) includes runnable scripts,
-raw timings and a separate optimized C++ experiment.
+The [UR5e benchmark](benchmarks/ur5e/) compares vegam, TOPPRA Python and
+two TOPPRA C++ builds from path construction through 2 ms position sampling.
+See [all benchmarks](benchmarks/) for the standalone solver and trajectory studies.
 
 ## Demos
 

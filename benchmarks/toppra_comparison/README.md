@@ -1,4 +1,7 @@
-# TOPPRA on identical paths
+# Earlier TOPPRA comparison
+
+See the [UR5e report](../ur5e/) for current four-way timings including position
+sampling. This earlier study used different paths, versions and timing boundaries.
 
 The fastest implementation depends on the requested output. With an optimized
 cubic fitter, toppra C++ built the cubic trajectory in **0.562 ms** compared

@@ -1,9 +1,13 @@
 # vegam benchmarks
 
-Start with the [three-way TOPPRA comparison](toppra_comparison/) for matched Python and C++
-timings. It includes the original measurements, an optimized toppra C++ experiment
-and scripts to verify the trajectories. All commands below run from the
-`vegam-demos` repository root. The benchmarks run independently of the browser demos.
+Start with the **[UR5e scaling report](ur5e/)**. Compare vegam, TOPPRA Python,
+TOPPRA C++ and optimized TOPPRA C++ on three continuous paths with 2 ms position
+sampling. Each report separates preprocessing, solving and postprocessing in
+seconds. See [cubic](ur5e/results/m4-max/cubic.png) and
+[constant acceleration](ur5e/results/m4-max/constant.png).
+
+The standalone studies below have their own workloads and units. Run commands
+from the `vegam-demos` repository root, independently of the browser demos.
 
 ## C++ benchmarks
 
@@ -45,7 +49,7 @@ Install vegam in a Python 3.10+ environment with
 | [Blended paths](benchmark_blended_paths.py) | Blending, smoothing and stopping at waypoints |
 | [Fixed-grid comparison](compare_toppra.py) | Python toppra, vegam TOPPRA and jerk-limited TOPPRA3 on a fixed grid. Requires Python toppra |
 | [MotionBenchMaker](benchmark_motionbenchmaker.py) | Collision-free VAMP paths, optional torque constraints and result plots. See the script for extra dependencies and data preparation |
-| [Matched TOPPRA runs](toppra_comparison/) | vegam and both toppra implementations with interpolation, identical inputs and matching outputs |
+| [Earlier three-way runs](toppra_comparison/) | vegam and both toppra implementations with interpolation, identical inputs and matching outputs |
 
 ```sh
 python benchmarks/benchmark_random_paths.py --problems 3
