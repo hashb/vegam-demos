@@ -1,4 +1,4 @@
-"""Reproduce the UR5e tables and charts from trials.csv without solver dependencies."""
+"""Plot UR5e summaries or regenerate them from local trials without solver dependencies."""
 
 import argparse
 import csv
@@ -75,7 +75,7 @@ def chart(output, pooled, by_path, target):
                 ticks.append(p)
         if len(points) > 1:
             ticks.append(points[-1])
-        axis.set_xticks(ticks, [str(p) for p in ticks])
+        axis.set_xticks(ticks, [f"{p:g}" for p in ticks])
         axis.xaxis.set_minor_locator(NullLocator())
         axis.set_xlabel("Grid points", size=11, labelpad=6, color=SUBTLE)
         if timing:
@@ -163,14 +163,25 @@ def chart(output, pooled, by_path, target):
     fig.savefig(target, dpi=135)
 
 
+def read_summary(filename):
+    with filename.open(newline="") as f:
+        return [
+            {k: v if k in ("engine", "case", "output") else float(v) for k, v in row.items()}
+            for row in csv.DictReader(f)
+        ]
+
+
 def summarize(directory):
-    with (directory / "trials.csv").open(newline="") as f:
-        rows = list(csv.DictReader(f))
-    pooled = aggregate(rows, False)
-    by_path = aggregate(rows, True)
-    write_csv(directory / "summary.csv", by_path)
-    write_csv(directory / "scaling.csv", pooled)
-    for output in sorted({r["output"] for r in rows}):
+    trials = directory / "trials.csv"
+    if trials.exists():
+        with trials.open(newline="") as f:
+            rows = list(csv.DictReader(f))
+        write_csv(directory / "summary.csv", aggregate(rows, per_path=True))
+        write_csv(directory / "scaling.csv", aggregate(rows, per_path=False))
+
+    pooled = read_summary(directory / "scaling.csv")
+    by_path = read_summary(directory / "summary.csv")
+    for output in sorted({r["output"] for r in pooled}):
         chart(
             output,
             [r for r in pooled if r["output"] == output],

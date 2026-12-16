@@ -45,7 +45,7 @@ axes. Shading shows the 10th–90th percentile spread across repeats and paths.
 The duration panel uses a linear vertical axis and one curve per path because
 the libraries agree within 0.34 µs.
 
-[All trials](results/m4-max/trials.csv) · [Per-path results](results/m4-max/summary.csv) ·
+[Per-path results](results/m4-max/summary.csv) ·
 [Pooled results](results/m4-max/scaling.csv) · [Agreement and limit checks](results/m4-max/checks.csv)
 
 **Limit caveat.** Matching outputs can exceed the requested limits between grid
@@ -111,7 +111,7 @@ below 0.34 µs and the largest position difference below 0.00000041 rad.
 
 ## Reproduce
 
-To redraw the figures and tables from the recorded trials, run the following
+To redraw both figures from the committed CSV summaries, run the following
 from the demos repository root with NumPy and Matplotlib installed.
 
 ```sh
@@ -137,11 +137,12 @@ OPT="$PWD/build/toppra-opt-src"
 git clone https://github.com/hashb/vegam-topp3-dev.git "$VEGAM"
 git -C "$VEGAM" checkout 0e7512c33421f58bdf36c08d92b256c519868ff5
 git clone https://github.com/hashb/toppra.git "$TOPPRA"
-git -C "$TOPPRA" fetch origin refs/pull/4/head
+git -C "$TOPPRA" fetch origin refs/pull/4/head refs/pull/5/head
 git -C "$TOPPRA" checkout 7a7bbcaa1a47c324964d4f013a1e21642edc9eac
 mkdir -p "$OPT"
 git -C "$TOPPRA" archive HEAD | tar -x -C "$OPT"
-patch -d "$OPT" -p1 < benchmarks/toppra_comparison/toppra-cpp.patch
+OPT_COMMIT=122594d9161826dd56b9160ac29ccd3c94a4e498
+git -C "$TOPPRA" diff "$OPT_COMMIT^" "$OPT_COMMIT" | patch -d "$OPT" -p1
 
 python -m pip install numpy==2.5.5 scipy==1.18.1 Cython==3.3.2 matplotlib==3.11.2 \
   setuptools wheel pybind11==3.0.1 nanobind==3.1.0 scikit-build-core==0.12.2 pytest
@@ -159,6 +160,9 @@ build_toppra_variant build/optimized "$OPT"
 python -m pytest -q benchmarks/ur5e
 python benchmarks/ur5e/run.py --directory build/ur5e
 ```
+
+The runner keeps individual timings in a local `trials.csv` alongside the
+summaries, validation checks and plots. Git ignores the raw timings.
 
 For a quick check, add `--reps 1 --warmups 0 --grid-points 41 81`.
 Use `--outputs cubic` or `--outputs constant` for one trajectory type.

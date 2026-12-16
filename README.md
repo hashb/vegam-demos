@@ -295,7 +295,6 @@ python3 -m http.server                     # then open http://localhost:8000/
 ## Credits and licenses
 
 - The [benchmark suite](benchmarks/) uses the [Apache 2.0 license](benchmarks/LICENSE).
-  The [toppra patch](benchmarks/toppra_comparison/toppra-cpp.patch) uses [MIT](benchmarks/toppra_comparison/TOPPRA-LICENSE).
 - Windshield from the National Crash Analysis Center at George Washington
   University via [NHTSA](https://www.nhtsa.gov/crash-simulation-vehicle-models).
   Gearbox built with [bd_warehouse](https://github.com/gumyr/bd_warehouse)
