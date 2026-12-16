@@ -255,5 +255,5 @@ export function createPlanner({ vegam, vamp }) {
       rush: assembleCycle(rushRaw, mass, machineCycle, false),
     };
   }
-  return { planCycle, planModes };
+  return { planCycle, planModes, geometry: () => (geometry ??= buildGeometry()) };
 }

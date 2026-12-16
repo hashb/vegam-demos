@@ -10,7 +10,7 @@ const DRIP_FILTER_TIME = 0.045;
 const SAFE_OVER_RIM = 0.013;
 const VERTICAL = [0, 0, -1];
 
-function waypoints() {
+export function waypoints() {
   const [sx, sy, sz] = SOURCE, [dx, dy, dz] = DESTINATION;
   const poses = [
     [[sx, sy, sz + 0.024]],

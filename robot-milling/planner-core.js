@@ -21,7 +21,7 @@ function alignFeedAxis(q) {
   return Math.abs(wrap(yawAt(positive) - Math.PI / 2)) < 1e-5 ? positive : [...q.slice(0, 5), q[5] - delta];
 }
 
-function rasterWaypoints() {
+export function rasterWaypoints() {
   const waypoints = [], spans = [];
   let previous, seed = Array.from(HOME);
   function add(point, linear = true) {

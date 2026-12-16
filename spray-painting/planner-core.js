@@ -9,7 +9,7 @@ const LEAD = 0.13;
 
 // A common path in metres. Tool Z points into the panel (+X), local X along
 // the passes (+Y). This wrist branch preserves roll throughout the raster.
-function raster(vegam, spacing, tolerance) {
+export function raster(vegam, spacing, tolerance) {
   const count = Math.round(DOOR.height / spacing);
   const points = [], S = [], passes = [];
   let seed = [-1, -1, 1, 0, Math.PI / 2, 0];

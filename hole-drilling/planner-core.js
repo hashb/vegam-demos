@@ -27,7 +27,7 @@ function solvePose(point, approach, seed) {
   return Array.from(res.q);
 }
 
-function buildHoleWaypoints(holes) {
+export function buildHoleWaypoints(holes) {
   const waypoints = [];
   const holeSpans = []; // { hoverInIdx, entryIdx, bottomIdx, retractIdx }
   const rrMoves = [];   // { type: 'air'|'plunge'|'retract', holeIdx, waypoints }

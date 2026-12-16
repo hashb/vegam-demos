@@ -46,7 +46,7 @@ function subdivideLongSegments(pts) {
   return out;
 }
 
-function buildJointWaypoints(strokes) {
+export function buildJointWaypoints(strokes) {
   if (!strokes.length) throw new Error('Drawing has no strokes');
   const waypoints = [];
   const strokeSpans = [];

@@ -9,7 +9,7 @@ const AIM = [MILK[0], MILK[1], MILK[2] + 0.036];
 const HERO = 0.66;
 const ANGULAR_ACCELERATION = 7;
 
-function shotPath(vegam) {
+export function shotPath(vegam) {
   // Quadratic dolly arc with a shallow descent. The optical axis follows
   // the splash, including during motion through the hero pose.
   const start = [0.307, -0.442, 1.277];
