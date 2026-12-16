@@ -14,7 +14,7 @@ STYLES = {
     "toppra_cpp_optimized": ("TOPPRA C++ optimized", "#1463b0", "D"),
 }
 TITLES = {"cubic": "Cubic spline", "constant": "Constant acceleration"}
-PHASES = ("preprocessing_s", "solving_s", "postprocessing_s")
+PHASES = ("preprocessing_ms", "solving_ms", "postprocessing_ms")
 INK = "#152c40"
 SUBTLE = "#4a6176"
 
@@ -34,12 +34,12 @@ def aggregate(rows, per_path):
     results = []
     for (output, case, engine, points), group in sorted(groups.items()):
         result = dict(output=output, case=case, engine=engine, grid_points=points, trials=len(group))
-        for metric in ("samples", "duration_s", "compute_s", *PHASES, "parametrization_s", "construction_s"):
+        for metric in ("samples", "duration_s", "compute_ms", *PHASES, "parametrization_ms", "construction_ms"):
             p10, median, p90 = np.percentile([float(r[metric]) for r in group], [10, 50, 90])
             result[metric] = round(float(median), 10)
-            if metric in (*PHASES, "compute_s", "parametrization_s", "construction_s"):
-                result[metric[:-2] + "_p10_s"] = round(float(p10), 10)
-                result[metric[:-2] + "_p90_s"] = round(float(p90), 10)
+            if metric.endswith("_ms"):
+                result[metric.removesuffix("_ms") + "_p10_ms"] = round(float(p10), 10)
+                result[metric.removesuffix("_ms") + "_p90_ms"] = round(float(p90), 10)
         results.append(result)
     return results
 
@@ -97,11 +97,11 @@ def chart(output, pooled, by_path, target):
     def draw_timing(axis, title, metric):
         for engine, (label, color, marker) in STYLES.items():
             data = [r for r in pooled if r["engine"] == engine]
-            stem = metric[:-2]
+            stem = metric.removesuffix("_ms")
             axis.fill_between(
                 points,
-                [r[stem + "_p10_s"] for r in data],
-                [r[stem + "_p90_s"] for r in data],
+                [r[stem + "_p10_ms"] for r in data],
+                [r[stem + "_p90_ms"] for r in data],
                 color=color,
                 alpha=0.13,
                 linewidth=0,
@@ -119,9 +119,9 @@ def chart(output, pooled, by_path, target):
             )
         style(axis, title)
 
-    draw_timing(total, "Total compute time (s)", "compute_s")
+    draw_timing(total, "Total compute time (ms)", "compute_ms")
     for axis, phase in zip(phases, PHASES, strict=True):
-        draw_timing(axis, phase[:-2].capitalize() + " (s)", phase)
+        draw_timing(axis, phase.removesuffix("_ms").capitalize() + " (ms)", phase)
     fig.legend(
         *total.get_legend_handles_labels(),
         loc="upper left",

@@ -152,12 +152,12 @@ def trial(engine, case, output, points, check=False):
         grid_points=len(grid),
         samples=len(times),
         duration_s=duration,
-        preprocessing_s=(t1 - t0) / 1e9,
-        solving_s=(t3 - t1) / 1e9,
-        parametrization_s=(t2 - t1) / 1e9,
-        construction_s=(t3 - t2) / 1e9,
-        postprocessing_s=(t4 - t3) / 1e9,
-        compute_s=(t4 - t0) / 1e9,
+        preprocessing_ms=(t1 - t0) / 1e6,
+        solving_ms=(t3 - t1) / 1e6,
+        parametrization_ms=(t2 - t1) / 1e6,
+        construction_ms=(t3 - t2) / 1e6,
+        postprocessing_ms=(t4 - t3) / 1e6,
+        compute_ms=(t4 - t0) / 1e6,
     )
 
 

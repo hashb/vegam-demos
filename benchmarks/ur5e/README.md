@@ -9,20 +9,20 @@ output.
 
 ![Median compute time by grid size, trajectory durations and phase timings](results/m4-max/cubic.png)
 
-At **321 grid points**, each row summarizes 60 trials. All times are in seconds.
+At **321 grid points**, each row summarizes 60 trials. Compute times are in milliseconds.
 Trajectory duration was 1.44633 s for Short, 1.77908 s for Reach and 1.95183 s
 for Cross across all four libraries.
 
-| Library | Preprocessing | Solving | Postprocessing | Total compute | Median duration |
+| Library | Preprocessing (ms) | Solving (ms) | Postprocessing (ms) | Total (ms) | Duration (s) |
 |---|---:|---:|---:|---:|---:|
-| vegam | 0.000085 | 0.000187 | 0.000013 | **0.000283** | 1.779078 |
-| TOPPRA Python | 0.000394 | 0.002359 | 0.000021 | 0.002791 | 1.779078 |
-| TOPPRA C++ | 0.000187 | 0.020198 | 0.000097 | 0.020488 | 1.779078 |
-| TOPPRA C++ optimized | 0.000090 | 0.000249 | 0.000043 | 0.000385 | 1.779078 |
+| vegam | 0.085 | 0.187 | 0.013 | **0.283** | 1.779 |
+| TOPPRA Python | 0.394 | 2.359 | 0.021 | 2.791 | 1.779 |
+| TOPPRA C++ | 0.187 | 20.198 | 0.097 | 20.488 | 1.779 |
+| TOPPRA C++ optimized | 0.090 | 0.249 | 0.043 | 0.385 | 1.779 |
 
 The largest difference comes from constructing the cubic. At 801 grid points,
-the baseline and optimized C++ builds took 0.000536 s and 0.000533 s to compute
-path speeds. Fitting the output spline took **0.285708 s vs 0.000090 s**.
+the baseline and optimized C++ builds took 0.536 ms and 0.533 ms to compute
+path speeds. Fitting the output spline took **285.708 ms vs 0.090 ms**.
 The [optimization](https://github.com/hashb/toppra/pull/5) replaces repeated
 dense factorizations with one tridiagonal solve across joints and uses Horner's
 method for evaluation.
@@ -31,19 +31,19 @@ method for evaluation.
 
 ![Constant acceleration compute time, motion duration and phase timings](results/m4-max/constant.png)
 
-| Library at 321 points | Preprocessing | Solving | Postprocessing | Total compute | Median duration |
+| Library at 321 points | Preprocessing (ms) | Solving (ms) | Postprocessing (ms) | Total (ms) | Duration (s) |
 |---|---:|---:|---:|---:|---:|
-| vegam | 0.000052 | 0.000156 | 0.000012 | **0.000222** | 1.779078 |
-| TOPPRA Python | 0.000321 | 0.002377 | 0.000547 | 0.003230 | 1.779078 |
-| TOPPRA C++ | 0.000175 | 0.000219 | 0.000085 | 0.000479 | 1.779078 |
-| TOPPRA C++ optimized | 0.000072 | 0.000216 | 0.000045 | 0.000332 | 1.779078 |
+| vegam | 0.052 | 0.156 | 0.012 | **0.222** | 1.779 |
+| TOPPRA Python | 0.321 | 2.377 | 0.547 | 3.230 | 1.779 |
+| TOPPRA C++ | 0.175 | 0.219 | 0.085 | 0.479 | 1.779 |
+| TOPPRA C++ optimized | 0.072 | 0.216 | 0.045 | 0.332 | 1.779 |
 
 ## Reading the results
 
 Grid sizes are controlled inputs. The lines connect measured medians on log
 axes. Shading shows the 10th–90th percentile spread across repeats and paths.
 The duration panel uses a linear vertical axis and one curve per path because
-the libraries agree within 0.00000034 s.
+the libraries agree within 0.34 µs.
 
 [All trials](results/m4-max/trials.csv) · [Per-path results](results/m4-max/summary.csv) ·
 [Pooled results](results/m4-max/scaling.csv) · [Agreement and limit checks](results/m4-max/checks.csv)
@@ -59,16 +59,16 @@ retiming.
 ## What is timed
 
 Each call starts with the same 41 six-joint waypoints and ends with an array of
-joint positions. The timers use wall-clock seconds. All four implementations run
+joint positions. Compute times use wall-clock milliseconds. All four implementations run
 through Python, including both C++ bindings.
 
 | Phase | Included work |
 |---|---|
 | Preprocessing | Create the grid, fit the natural cubic input path, evaluate derivatives, form the scaled joint constraints and initialize the solver. |
-| Solving | Compute the rest-to-rest speed profile and construct the requested trajectory. The CSV splits this into `parametrization_s` and `construction_s`. |
-| Postprocessing | Create one time array and evaluate **positions only** in one batch every 0.002 s from zero. Include the exact endpoint once, even when the last interval is shorter. |
+| Solving | Compute the rest-to-rest speed profile and construct the requested trajectory. The CSV splits this into `parametrization_ms` and `construction_ms`. |
+| Postprocessing | Create one time array and evaluate **positions only** in one batch every 2 ms from zero. Include the exact endpoint once, even when the last interval is shorter. |
 
-`compute_s` spans all three phases. `duration_s` is the time the robot would
+`compute_ms` spans all three phases. `duration_s` is the time the robot would
 take to execute the move. Solver setup deferred by a library until its solve
 call counts toward solving. Compare totals when that distinction matters.
 
@@ -107,7 +107,7 @@ Before timing, each engine must reproduce the grid, start and end positions,
 and positive interior speeds. The runner checks paths, path speeds, durations
 and joint positions against vegam. Paths and outputs are compared at 1,001
 normalized points. Across both reports the largest duration difference was
-below 0.00000034 s and the largest position difference below 0.00000041 rad.
+below 0.34 µs and the largest position difference below 0.00000041 rad.
 
 ## Reproduce
 

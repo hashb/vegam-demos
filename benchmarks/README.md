@@ -3,7 +3,7 @@
 Start with the **[UR5e scaling report](ur5e/)**. Compare vegam, TOPPRA Python,
 TOPPRA C++ and optimized TOPPRA C++ on three continuous paths with 2 ms position
 sampling. Each report separates preprocessing, solving and postprocessing in
-seconds. See [cubic](ur5e/results/m4-max/cubic.png) and
+milliseconds and reports trajectory duration in seconds. See [cubic](ur5e/results/m4-max/cubic.png) and
 [constant acceleration](ur5e/results/m4-max/constant.png).
 
 The standalone studies below have their own workloads and units. Run commands

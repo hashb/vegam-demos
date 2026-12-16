@@ -49,9 +49,9 @@ def test_vertical_legs_and_scaled_limits(case):
 def test_trial_and_summary(output):
     rows = [trial("vegam", case, output, 81) for case in CASES]
     for r in rows:
-        assert r["solving_s"] == pytest.approx(r["parametrization_s"] + r["construction_s"])
-        assert r["compute_s"] == pytest.approx(r["preprocessing_s"] + r["solving_s"] + r["postprocessing_s"])
+        assert r["solving_ms"] == pytest.approx(r["parametrization_ms"] + r["construction_ms"])
+        assert r["compute_ms"] == pytest.approx(r["preprocessing_ms"] + r["solving_ms"] + r["postprocessing_ms"])
         assert r["samples"] == len(sample_times(r["duration_s"]))
     assert len(aggregate(rows, per_path=True)) == len(CASES)
     (pooled,) = aggregate(rows, per_path=False)
-    assert pooled["compute_s"] == np.median([r["compute_s"] for r in rows])
+    assert pooled["compute_ms"] == np.median([r["compute_ms"] for r in rows])
