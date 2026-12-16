@@ -114,10 +114,27 @@ input[type=range]::-moz-range-progress, input[type=range]::-moz-range-thumb { ba
 #inspection { min-height:21px; text-align:center; color:var(--text) }
 .studies { margin-top:20px }
 .studies a { display:grid; grid-template-columns:200px 1fr auto; gap:16px; padding:16px 24px; color:var(--text); font-weight:600 }
-.studies a::after { content:"↗"; color:var(--vegam) }
+.studies a::after { content:"⤢"; color:var(--vegam) }
 .studies a:hover { background:var(--panel) }
 .studies a + a { border-top:1px solid var(--line) }
 .studies span { color:var(--muted); font-weight:400 }
+html:has(#studyViewer[open]) { overflow:hidden }
+#studyViewer {
+  width:min(95vw, 1440px, max(70vw, calc((94dvh - 122px) * 5 / 3)));
+  max-width:95vw; max-height:94dvh; padding:0; color:var(--text);
+  background:var(--surface); border:1px solid var(--line); border-radius:14px;
+  box-shadow:0 16px 80px #0004;
+}
+#studyViewer::backdrop { background:rgba(7,14,27,.74) }
+#studyViewer .row { padding:10px 14px }
+#studyTitle { margin-right:auto; font-size:clamp(16px,3vw,20px) }
+#studyViewer button { flex:none }
+#studyCount { font-size:14px; color:var(--muted) }
+.study-image { overflow:auto; overscroll-behavior:contain; background:white; border-block:1px solid var(--line) }
+.study-image img { display:block; width:100%; height:auto; max-height:calc(94dvh - 122px); object-fit:contain; cursor:zoom-in }
+.study-image.zoomed { height:min(75dvh, calc(94dvh - 122px)); max-height:1080px }
+.study-image.zoomed img { width:1800px; max-height:none; cursor:zoom-out }
+#studyViewer:has(.zoomed) #zoomPlus { display:none }
 footer { gap:12px 24px; font-size:14px; padding:34px 0 50px }
 footer a:first-child { margin-right:auto }
 #solver { field-sizing:content }

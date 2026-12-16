@@ -139,6 +139,28 @@
     </section>
     <footer><a href="../">← Demo gallery</a><a href="ur5e/results/m4-max/scaling.csv">Timing CSV</a><a href="results/m4-max/scene_retiming/summary.csv">Scene CSV</a><a href="https://github.com/hashb/vegam-demos/tree/main/benchmarks">Methodology ↗</a></footer>
   </main>
+  <dialog id="studyViewer" aria-labelledby="studyTitle">
+    <div class="row">
+      <h3 id="studyTitle" aria-live="polite"></h3>
+      <button id="studyZoom" aria-label="Zoom in" title="Zoom in">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6"/><path id="zoomPlus" d="M10 7v6"/></svg>
+      </button>
+      <button id="studyClose" aria-label="Close study" title="Close (Esc)" autofocus>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div class="study-image"><img alt="" width="1800" height="1080"></div>
+    <div class="row">
+      <button id="studyPrev" aria-label="Previous study" title="Previous study (←)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m6-6-6 6 6 6"/></svg>
+      </button>
+      <span id="studyCount"></span>
+      <button id="studyNext" aria-label="Next study" title="Next study (→)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg>
+      </button>
+    </div>
+  </dialog>
+  <script type="module" src="web/studies.js"></script>
   <script type="module" src="web/main.js"></script>
 </body>
 </html>
