@@ -1,5 +1,5 @@
 import createVegam from '../../wasm/vegam/vegam.js';
-import {bookshelf, grids, replay, waypointCounts} from './motion.js';
+import {bookshelf, grids, playbackLoop, replay, sampleIndex, waypointCounts} from './motion.js';
 import {comparison, jerkComparison, summary, traces} from './charts.js';
 
 const $ = id => document.getElementById(id);
@@ -7,11 +7,10 @@ const time = $('time');
 const play = $('play');
 let solver, samples, view, chart, timings;
 // Show the transfer on first load, then play the whole move unless scrubbed.
-let progress = 0.60, preview = true, playing = false, lastFrame, frame;
+let progress = 0.60, preview = true, playing = false, advance, frame;
 
 function paint() {
-  const i = Math.min(samples.t.length - 1, Math.round(progress * samples.duration / samples.t[1]));
-  const index = progress === 1 ? samples.t.length - 1 : i;
+  const index = sampleIndex(samples, progress);
   view?.pose(samples.q.subarray(6*index, 6*index+6));
   chart.update(index);
   time.value = progress;
@@ -27,18 +26,20 @@ function toggle(on) {
   play.setAttribute('aria-label', playing ? 'Pause' : progress === 1 ? 'Replay' : 'Play');
   $('playIcon').setAttribute('d', playing ? 'M5 3h5v18H5ZM14 3h5v18h-5Z' : 'M6 3v18l15-9Z');
   if (playing) {
-    if (preview || progress === 1) progress = 0;
+    if (preview || progress === 1) {
+      progress = 0;
+      paint();
+    }
     preview = false;
-    lastFrame = performance.now();
+    advance = playbackLoop(progress, samples.duration);
     frame = requestAnimationFrame(tick);
   }
 }
 function tick(now) {
-  progress = Math.min(1, progress + (now - lastFrame) * Number($('rate').value) / (samples.duration * 1000));
-  lastFrame = now;
+  if (!playing) return;
+  progress = advance(now, Number($('rate').value));
   paint();
-  if (progress < 1) frame = requestAnimationFrame(tick);
-  else toggle(false);
+  frame = requestAnimationFrame(tick);
 }
 function scrub(fraction) {
   preview = false;

@@ -2,12 +2,38 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import createVegam from '../wasm/vegam/vegam.js';
-import { bookshelf, grids, jerkLimit, replay, transfer, waypointCounts, waypointReplay } from '../benchmarks/web/motion.js';
+import {
+  bookshelf, grids, jerkLimit, playbackLoop, replay, sampleIndex, transfer, waypointCounts, waypointReplay,
+} from '../benchmarks/web/motion.js';
 
 const vegam = await createVegam();
 const read = path => readFileSync(new URL('../benchmarks/' + path, import.meta.url), 'utf8');
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} differs from ${b}`);
 const peak = values => Math.max(...values.map(Math.abs));
+
+// A new frame clock ignores the click time and any time spent paused.
+const play = playbackLoop(0, 1);
+close(play(1000, 1), 0);
+close(play(1200, 1), 0.2);
+const resume = playbackLoop(0.2, 1);
+close(resume(5000, 1), 0.2);
+close(resume(5500, 2), 0.2); // one whole loop
+close(resume(9000, 0.25), 0.075); // carry the remainder into the next loop
+const times = {t: [0, 0.002, 0.004, 0.0041], duration: 0.0041};
+assert.equal(sampleIndex(times, -0.01), 0);
+assert.equal(sampleIndex(times, 1), 3);
+
+function checkPlayback(samples) {
+  const advance = playbackLoop(0, samples.duration);
+  for (const now of [0, 16, 32, 1000, 5000, 10000]) {
+    const progress = advance(now, 2);
+    assert.ok(progress >= 0 && progress < 1);
+    const index = sampleIndex(samples, progress);
+    assert.ok(Number.isFinite(samples.t[index]));
+    assert.ok(Number.isFinite(samples.qddd[6 * index + 5]));
+  }
+}
+
 const rows = read('ur5e/results/m4-max/summary.csv').trim().split('\n').slice(1);
 let count = 0;
 for (const line of rows) {
@@ -18,6 +44,7 @@ for (const line of rows) {
   const third = replay(vegam, move, +n, true);
   close(second.duration, +duration);
   for (const samples of [second, third]) {
+    checkPlayback(samples);
     assert.ok(samples.ms >= 0);
     close(samples.t[0], 0);
     close(samples.t[1], 0.002);
@@ -43,6 +70,7 @@ for (const [move, duration] of Object.entries(native)) {
   const poses = transfer(move);
   for (const n of waypointCounts) {
     const samples = waypointReplay(vegam, move, n);
+    checkPlayback(samples);
     assert.ok(samples.ms >= 0);
     if (n === 11) close(samples.duration, duration);
     assert.equal(samples.waypointTimes.length, n);

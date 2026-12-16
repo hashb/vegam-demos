@@ -11,6 +11,25 @@ export const jerkLimit = 200;
 const uniform = n => Array.from({length: n}, (_, i) => i / (n - 1));
 const clamp = t => Math.max(0, Math.min(1, t));
 
+// Start a fresh clock on play/resume. The first animation timestamp can
+// precede the click handler's performance.now(), even on a fast device.
+export function playbackLoop(start, duration) {
+  let previous, progress = start;
+  return (now, rate) => {
+    const elapsed = Math.max(0, now - (previous ?? now));
+    previous = now;
+    progress = (progress + elapsed * rate / (1000 * duration)) % 1;
+    return progress;
+  };
+}
+
+export function sampleIndex(samples, progress) {
+  const last = samples.t.length - 1;
+  // The final sample can be less than one full sampling interval away.
+  if (progress >= 1) return last;
+  return Math.min(last, Math.round(clamp(progress) * samples.duration / samples.t[1]));
+}
+
 function vertical([pan, radius, height, roll], dz) {
   const z = height + dz, a = 0.425, b = 0.3922;
   const elbow = Math.acos((radius ** 2 + z ** 2 - a ** 2 - b ** 2) / (2 * a * b));
