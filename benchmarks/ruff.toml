@@ -7,8 +7,3 @@ ignore = ["E731"]
 
 [lint.isort]
 known-first-party = ["vegam"]
-
-[lint.per-file-ignores]
-# Timed closures run in the loop iteration that creates them.
-"benchmark_blended_paths.py" = ["B023"]
-"benchmark_motionbenchmaker.py" = ["B023"]

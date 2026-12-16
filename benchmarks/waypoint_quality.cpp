@@ -1,6 +1,6 @@
 // Local solvers run by default. --cloud sends only the synthetic cases below
 // to Ruckig Cloud once per case (requires -DVEGAM_BENCHMARK_RUCKIG=ON).
-#include <vegam/all.hpp>
+#include "timing.hpp"
 
 #ifdef VEGAM_BENCHMARK_RUCKIG
 #include <ruckig/ruckig.hpp>
@@ -10,7 +10,6 @@
 #endif
 
 #include <algorithm>
-#include <array>
 #include <chrono>
 #include <cmath>
 #include <iomanip>
@@ -48,18 +47,21 @@ Case generate(int dof, int count, bool smooth) {
   return c;
 }
 
-WaypointResult retime(const Case& c) {
+WaypointResult retime(const Case& c, bench::Timer& timer) {
   auto path = PiecewisePolyPath::cubicSpline(c.poses, Vector::LinSpaced(c.poses.size(), 0, 1),
                                              BoundaryCond::Clamped);
-  auto result = plan(path, {std::make_shared<constraint::JointVelocity>(c.v),
-                            std::make_shared<constraint::JointAcceleration>(c.a),
-                            std::make_shared<constraint::JointJerk>(c.j)});
+  LinearConstraintPtrs limits{std::make_shared<constraint::JointVelocity>(c.v),
+                              std::make_shared<constraint::JointAcceleration>(c.a),
+                              std::make_shared<constraint::JointJerk>(c.j)};
+  timer.ready = Clock::now();
+  auto result = plan(path, limits);
   if (!result.ok()) throw std::runtime_error(result.message);
   return {result.trajectory, result.trajectory->timesAtPathPositions(path->waypointPositions())};
 }
 
 template <class Evaluate>
-void report(const Case& c, const char* name, double ms, const Vector& times, Evaluate eval) {
+void report(const Case& c, const char* name, const bench::Timer& timer, int rep,
+            const Vector& times, Evaluate eval) {
   if (times.size() != static_cast<Eigen::Index>(c.poses.size()) || !times.allFinite() ||
       times[0] != 0 ||
       (times.tail(times.size() - 1) - times.head(times.size() - 1)).minCoeff() <= 0)
@@ -93,29 +95,28 @@ void report(const Case& c, const char* name, double ms, const Vector& times, Eva
   tv += prev.cwiseQuotient(c.j).cwiseAbs().sum();
   if (error > 1e-6 || std::max({peak_v, peak_a, peak_j}) > 1.0002)
     throw std::runtime_error("Waypoint error or sampled limit violation.");
-  std::cout << c.name << ',' << name << ',' << duration << ',' << ms << ',' << tv << ',' << error
-            << ',' << peak_v << ',' << peak_a << ',' << peak_j << std::endl;
+  timer.write(c.name, name, 0, rep, duration);
+  std::cout << ',' << tv << ',' << error << ',' << peak_v << ',' << peak_a << ',' << peak_j
+            << std::endl;
 }
 
 template <class Solve>
-void local(const Case& c, const char* name, Solve solve) {
-  auto result = solve();  // warm-up
-  std::array<double, 5> ms{};
-  for (double& elapsed : ms) {
-    auto start = Clock::now();
-    auto next = solve();
-    elapsed = std::chrono::duration<double, std::milli>(Clock::now() - start).count();
-    result = std::move(next);
+void local(const Case& c, const char* name, int reps, int warmups, Solve solve) {
+  for (int rep = -warmups; rep < reps; ++rep) {
+    bench::Timer timer;
+    auto result = solve(timer);
+    timer.sample(*result.trajectory, c.v.size());
+    if (rep >= 0)
+      report(c, name, timer, rep, result.waypoint_times,
+             [&](double t, Vector& q, Vector& v, Vector& a, Vector& j) {
+               result.trajectory->evalDerivativesSingle(t, q, v, a, j);
+             });
   }
-  std::sort(ms.begin(), ms.end());
-  report(c, name, ms[ms.size() / 2], result.waypoint_times,
-         [&](double t, Vector& q, Vector& v, Vector& a, Vector& j) {
-           result.trajectory->evalDerivativesSingle(t, q, v, a, j);
-         });
 }
 
 #ifdef VEGAM_BENCHMARK_RUCKIG
 void cloud(const Case& c) {
+  bench::Timer timer;
   const size_t dof = c.v.size(), mid = c.poses.size() - 2;
   ruckig::RuckigThrow<ruckig::DynamicDOFs> solver(dof, 0.001, mid);
   ruckig::InputParameter<ruckig::DynamicDOFs> input(dof, mid);
@@ -127,25 +128,32 @@ void cloud(const Case& c) {
   input.max_acceleration = vec(c.a);
   input.max_jerk = vec(c.j);
   for (size_t i = 1; i <= mid; ++i) input.intermediate_positions.push_back(vec(c.poses[i]));
-  double ms;
   {
     // The cloud client logs to stdout. Keep the CSV stream machine-readable.
     struct Redirect {
       std::streambuf* saved = std::cout.rdbuf(std::cerr.rdbuf());
       ~Redirect() { std::cout.rdbuf(saved); }
     } redirect;
-    auto start = Clock::now();
+    timer.ready = Clock::now();
     if (solver.calculate(input, traj) != ruckig::Result::Working)
       throw std::runtime_error("Ruckig solve failed.");
-    ms = std::chrono::duration<double, std::milli>(Clock::now() - start).count();
+    timer.solved = Clock::now();
   }
+  for (int i = 0;; ++i) {
+    double t = std::min(i * 0.002, traj.get_duration());
+    std::vector<double> state(dof);
+    traj.at_time(t, state);
+    ++timer.samples;
+    if (t >= traj.get_duration()) break;
+  }
+  timer.end = Clock::now();
   auto arrivals = traj.get_intermediate_durations();
   if (arrivals.size() != mid + 1 || arrivals.back() != traj.get_duration())
     throw std::runtime_error("Missing Ruckig arrivals.");
   Vector times = Vector::Zero(mid + 2);
   std::copy(arrivals.begin(), arrivals.end(), times.data() + 1);
   std::vector<double> p(dof), v(dof), a(dof), j(dof);
-  report(c, "RuckigCloud", ms, times,
+  report(c, "RuckigCloud", timer, 0, times,
          [&](double t, Vector& q, Vector& qd, Vector& qdd, Vector& qddd) {
            size_t section;
            traj.at_time(t, p, v, a, j, section);
@@ -159,19 +167,17 @@ void cloud(const Case& c) {
 }  // namespace
 
 int main(int argc, char** argv) {
-  bool online = argc == 2 && std::string(argv[1]) == "--cloud";
-  if (argc > 1 && !online) {
-    std::cerr << "Usage: vegam_benchmark_waypoints [--cloud]\n";
-    return 2;
-  }
+  const int reps = argc > 1 ? std::stoi(argv[1]) : 3, warmups = argc > 2 ? std::stoi(argv[2]) : 1;
+  bool online = argc == 4 && std::string(argv[3]) == "--cloud";
+  if (reps < 1 || warmups < 0 || (argc > 3 && !online)) return 2;
 #ifndef VEGAM_BENCHMARK_RUCKIG
   if (online) {
     std::cerr << "Configure with -DVEGAM_BENCHMARK_RUCKIG=ON to use --cloud.\n";
     return 2;
   }
 #endif
-  std::cout << std::setprecision(9)
-            << "case,solver,duration_s,wall_ms,jerk_tv,max_pose_error,v_ratio,a_ratio,j_ratio\n";
+  std::cout << std::setprecision(12);
+  bench::header(",jerk_tv,max_pose_error,v_ratio,a_ratio,j_ratio");
   bool failed = false;
   for (auto [dof, count] : {std::pair{2, 4}, {3, 6}, {6, 4}, {6, 8}, {7, 12}}) {
     for (bool smooth : {true, false}) {
@@ -184,10 +190,15 @@ int main(int argc, char** argv) {
           failed = true;
         }
       };
-      run("TOPPRA3", [&] { local(c, "TOPPRA3", [&] { return retime(c); }); });
+      run("TOPPRA3", [&] {
+        local(c, "TOPPRA3", reps, warmups, [&](bench::Timer& timer) { return retime(c, timer); });
+      });
       run("WaypointSolver", [&] {
-        local(c, "WaypointSolver",
-              [&] { return vegam::algorithm::WaypointSolver().solve(c.poses, c.v, c.a, c.j); });
+        local(c, "WaypointSolver", reps, warmups, [&](bench::Timer& timer) {
+          algorithm::WaypointSolver solver;
+          timer.ready = Clock::now();
+          return solver.solve(c.poses, c.v, c.a, c.j);
+        });
       });
 #ifdef VEGAM_BENCHMARK_RUCKIG
       if (online) run("RuckigCloud", [&] { cloud(c); });

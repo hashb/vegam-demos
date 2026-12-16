@@ -1,61 +1,125 @@
 # vegam benchmarks
 
-Start with the **[UR5e scaling report](ur5e/)**. Compare vegam, TOPPRA Python,
-TOPPRA C++ and optimized TOPPRA C++ on three continuous paths with 2 ms position
-sampling. Each report separates preprocessing, solving and postprocessing in
-milliseconds and reports trajectory duration in seconds.
-See [cubic](ur5e/results/m4-max/cubic.png) and
-[constant acceleration](ur5e/results/m4-max/constant.png).
+Start with the **[UR5e comparison](ur5e/)** for matched cubic and constant-acceleration
+trajectories across vegam, TOPPRA Python and two TOPPRA C++ builds.
+The five studies below isolate different questions. All links show measured
+results from the same Apple M4 Max.
 
-The standalone studies below have their own workloads and units. Run commands
-from the `vegam-demos` repository root, independently of the browser demos.
+| Study | Question | Results |
+|---|---|---|
+| [Solver scaling](solver_scaling.cpp) | How much time do jerk constraints and limit enforcement add as the grid grows? | [Plot](results/m4-max/solver_scaling/report.png) · [CSV](results/m4-max/solver_scaling/summary.csv) |
+| [Waypoint quality](waypoint_quality.cpp) | How do WaypointSolver and TOPPRA3 compare on duration, waypoint error and jerk variation? | [Plot](results/m4-max/waypoint_quality/report.png) · [CSV](results/m4-max/waypoint_quality/summary.csv) |
+| [Grid convergence](grid_convergence.py) | How many intervals per spline segment are needed for stable durations and small limit violations? | [Plot](results/m4-max/grid_convergence/report.png) · [CSV](results/m4-max/grid_convergence/summary.csv) |
+| [Path blending](path_blending.py) | How much time does a blend save compared with stopping at every waypoint? | [Plot](results/m4-max/path_blending/report.png) · [CSV](results/m4-max/path_blending/summary.csv) |
+| [Scene retiming](scene_retiming.py) | How often do trajectories from MotionBenchMaker paths pass collision and joint-limit checks? | [Plot](results/m4-max/scene_retiming/report.png) · [CSV](results/m4-max/scene_retiming/summary.csv) |
 
-## C++ benchmarks
+## Reading the reports
 
-Use CMake 3.18 or later and a C++17 compiler. With a local
-[vegam checkout](https://github.com/hashb/vegam-topp3-dev) that includes
-`WaypointSolver`, run
+Each trial measures wall time in **milliseconds**. Motion duration is in **seconds**.
+
+| Phase | Included work |
+|---|---|
+| Preprocessing | Build the path, grid, constraints and solver where exposed by the API. |
+| Solving | Compute the trajectory, including construction and any setup internal to the solver. |
+| Postprocessing | Create the time grid and sample joint positions every 2 ms, including the endpoint once. |
+
+Input generation, scene planning, quality checks and plotting run outside the timer.
+A single clock covers every segment of a stop-and-go motion. WaypointSolver takes
+poses directly, so most of its work falls under solving.
+
+The standalone reports use one warm-up and three timed calls per method and
+input. Each group reports independent medians over completed calls and the
+10th and 90th percentiles of total compute time. Only individual trial times
+add up exactly. The CSV includes failed attempts in the rates and reports the
+median and worst sampled peaks relative to the requested limits. Ratios above
+one indicate sampled overshoot. Sampled checks cannot establish continuous
+compliance.
+
+## Run a study
+
+Run commands from the demos repository root. Use Python 3.12, NumPy, Matplotlib
+and a [vegam checkout](https://github.com/hashb/vegam-topp3-dev). For the recorded
+build, see the [UR5e environment and pinned versions](ur5e/#reproduce).
+The native targets need a C++17 compiler, CMake and Eigen 3.4.
 
 ```sh
-cmake -S benchmarks -B build/benchmarks -DCMAKE_BUILD_TYPE=Release \
-  -DVEGAM_SOURCE_DIR="$PWD/../vegam-topp3-dev"
+VEGAM="$PWD/../vegam-topp3-dev"
+python -m pip install numpy matplotlib "$VEGAM"
+cmake -S benchmarks -B build/benchmarks -DCMAKE_BUILD_TYPE=Release -DVEGAM_SOURCE_DIR="$VEGAM"
 cmake --build build/benchmarks --config Release --parallel
-./build/benchmarks/vegam_benchmark 5
-./build/benchmarks/vegam_benchmark_waypoints
+
+python benchmarks/run_study.py solver_scaling
+python benchmarks/run_study.py waypoint_quality
+python benchmarks/run_study.py grid_convergence
+python benchmarks/run_study.py path_blending
+```
+
+Each command writes `summary.csv`, `report.png` and a local `trials.csv` under
+`build/<study>/`. Only summaries and plots are checked in. Use `--directory`
+to choose another output folder, `--reps` and `--warmups` to adjust repeats,
+or `--help` for study options. To redraw a saved plot with just NumPy and Matplotlib.
+
+```sh
+python benchmarks/run_study.py grid_convergence --plot-only --directory benchmarks/results/m4-max/grid_convergence
 ```
 
 For an installed vegam CMake package, replace `-DVEGAM_SOURCE_DIR=...` with
-`-DCMAKE_PREFIX_PATH=/path/to/install`. Multi-configuration generators put the
-executables in the `Release` subdirectory.
+`-DCMAKE_PREFIX_PATH=/path/to/install`. Use `--bin-dir build/benchmarks/Release`
+for multi-configuration generators. The C++ executables emit CSV to the runner.
 
-- [Solver timing](benchmark.cpp) measures how much jerk constraints and limit
-  enforcement cost. It times vegam TOPPRA and TOPPRA3 on five random six-joint
-  paths with 50, 100, 200 and 400 intervals. The argument sets the repetition count.
-- [Waypoint timing](benchmark_waypoints.cpp) compares WaypointSolver and TOPPRA3
-  on ten synthetic cases with 2–7 joints and 4–12 waypoints. The CSV reports
-  duration, compute time, jerk variation, waypoint error and sampled limit ratios.
+### Workloads
 
-Both run locally by default. To include Ruckig Cloud, install Ruckig with
-`BUILD_CLOUD_CLIENT`, configure the benchmark with `-DVEGAM_BENCHMARK_RUCKIG=ON`
-and pass `--cloud` to `vegam_benchmark_waypoints`. This sends synthetic waypoints
-and joint limits to Ruckig's server.
+- **Solver scaling** uses five seeded six-joint splines and 51, 101, 201 and 401
+  requested grid points. TOPPRA and TOPPRA3 have enforcement off. The third
+  series enables it for TOPPRA3. Success checks velocity and acceleration within
+  1% at the 2 ms ticks.
+- **Waypoint quality** uses ten wave and random cases with 2–7 joints and 4–12
+  waypoints. The native check rejects pose errors above 1e-6 rad or sampled
+  limit ratios above 1.0002. Lower normalized jerk variation means smoother
+  changes. Optional Ruckig Cloud requires `BUILD_CLOUD_CLIENT`, CMake option
+  `-DVEGAM_BENCHMARK_RUCKIG=ON` and `--cloud`. This sends synthetic waypoints
+  and limits to Ruckig once per case and includes network time.
+- **Grid convergence** uses 100 random splines at 5, 20 and 50 intervals per
+  segment. Duration ratios use the finest requested density for each method
+  and input. TOPPRA3 can refine its grid. Its success flag comes from the
+  solver. Unenforced TOPPRA uses a 1% sampled velocity and acceleration tolerance.
+- **Path blending** uses six paths per waypoint count. The heatmap shows
+  percentage savings relative to the median stop-at-each-waypoint duration.
+  Negative values mean longer motion. Success requires TOPPRA3 to report
+  satisfied limits for every segment. The 40-waypoint set uses a smaller
+  amplitude and omits the two line deviation cases.
 
-## Python benchmarks
+### Scene retiming with VAMP
 
-Install vegam in a Python 3.10+ environment with
-`python -m pip install ../vegam-topp3-dev`. Each program accepts `--help`.
-
-| Program | Measures |
-|---|---|
-| [Random paths](benchmark_random_paths.py) | Vary grid density on random splines and track TOPPRA3 success, solve time, duration and limit violations. |
-| [Blended paths](benchmark_blended_paths.py) | Compare stops, blends, smoothed lines and splines over 4–40 waypoints. Measure the effect on motion duration and compute time. |
-| [Fixed-grid comparison](compare_toppra.py) | Time Python TOPPRA, vegam TOPPRA and vegam TOPPRA3 on the same random inputs. Report durations and TOPPRA3 limit ratios. Requires Python toppra. |
-| [MotionBenchMaker](benchmark_motionbenchmaker.py) | Compare collision checks, success rates, limits and times on Panda or UR5 paths planned with VAMP. Optional torque checks use Pinocchio. See the script for data setup. |
+Use the [Python TOPPRA installation](ur5e/#reproduce) for the reference
+implementation. Install VAMP with Eigen available to CMake. On Apple Silicon
+the recorded run used native arm64 builds. Set `CMAKE_PREFIX_PATH` to the
+Eigen install prefix if it is outside CMake's search path.
 
 ```sh
-python benchmarks/benchmark_random_paths.py --problems 3
-python benchmarks/benchmark_blended_paths.py --paths 1 --reps 1
-python benchmarks/compare_toppra.py --paths 1 --reps 1
+python -m pip install fire tqdm pyyaml vamp-planner==0.6.4 \
+  -C 'cmake.define.VAMP_ROBOT_MODULES=ur5;panda' -C 'cmake.define.VAMP_ROBOT_STRUCTS=UR5;Panda'
+git clone https://github.com/KavrakiLab/vamp.git build/vamp
+git -C build/vamp checkout 7a5052da0565ac17825af217ea82978ad46b28f6
+python build/vamp/resources/problem_tar_to_pkl_json.py --robot ur5
+python benchmarks/run_study.py scene_retiming --vamp-resources build/vamp/resources
 ```
 
-The benchmark suite uses [Apache 2.0](LICENSE) with [attribution](NOTICE).
+The recorded scenes use the dataset's **UR5** model. For Panda, convert
+`--robot panda` and pass the same flag to the runner. Optional `--torque`
+uses Pinocchio (`pip install pin`). Use `--deviation` for another TOPPRA3 variant.
+
+The runner takes the first 20 problems in each of seven scene families.
+Two inputs were invalid. Of the remaining 138, four had no collision-free
+input spline after densification. These four count against each method's
+pass rate. The 134 shared paths contribute timings. VAMP planning and
+simplification are reported separately in `plan_ms`.
+
+Both second-order solvers use constant acceleration. TOPPRA3 also constrains
+jerk. The plot shows `common_pass_pct` for collision checks and a 1% tolerance
+on velocity, acceleration and any enabled torque limits. The CSV's
+`success_pct` additionally checks jerk. For constant acceleration, finite
+differences across acceleration jumps depend on the diagnostic sampling
+resolution. The default is 4,001 evenly spaced checks per trajectory.
+
+The suite uses [Apache 2.0](LICENSE) with [attribution](NOTICE).
