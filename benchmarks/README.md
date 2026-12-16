@@ -1,5 +1,30 @@
 # vegam benchmarks
 
+The [interactive gallery page](https://hashb.github.io/vegam-demos/benchmarks/)
+loads the recorded [engine timings](ur5e/results/m4-max/scaling.csv) and
+[scene summaries](results/m4-max/scene_retiming/summary.csv) directly.
+To preview it locally, serve the repository root over HTTP and open `/benchmarks/`.
+
+The replay builds the UR5e transfers from [workload.py](ur5e/workload.py) in
+JavaScript and displays the joint angles on the gallery's UR5 model.
+The live time covers one [WASM](../wasm/) solve on the current device.
+TOPPRA uses constant acceleration with enforcement off. TOPPRA3 adds a
+200 rad/s³ joint jerk limit and can refine the requested grid. Only the
+recorded charts compare the four second-order implementations end to end.
+
+The experimental **Waypoint Solver** runs in a worker using the same WASM
+module. Its slider picks 5, 9, 11 (default), 21 or all 41 evenly spaced input
+poses. It chooses both the motion between poses and their timing. The joint
+limits are fixed at π rad/s, 15 rad/s² and 200 rad/s³ throughout the move,
+without the reduced approach and departure limits of the grid-based runs.
+The jerk plot shows the sampled, piecewise constant values as steps.
+
+The jerk comparison re-solves the [seven waypoints](web/bookshelf-tall-8.json)
+from the UR5 scene study (`bookshelf_tall`, zero-based input 8, after VAMP
+simplification and densification). Both solvers use the scene study's limits,
+grid and 4,001 diagnostic samples. Run `node tests/benchmarks-smoke.mjs` from
+the repository root to check the replays against the recorded results.
+
 Start with the **[UR5e comparison](ur5e/)** for matched cubic and constant-acceleration
 trajectories across vegam, TOPPRA Python and two TOPPRA C++ builds.
 The five studies below isolate different questions. All links show measured

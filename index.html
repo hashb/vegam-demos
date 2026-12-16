@@ -76,6 +76,10 @@
   <header>
     <nav aria-label="Main">
       <span class="brand">vegam</span>
+      <a href="benchmarks/" aria-label="Benchmarks">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M8 16v-5m5 5V5m5 11V8"/></svg>
+        <span>Benchmarks</span>
+      </a>
       <a href="https://hashb.github.io/vegam-topp3-dev/" aria-label="Documentation">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-3-2-6-2-10-1v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1v14"/></svg>
         <span>Documentation</span>
@@ -209,6 +213,14 @@
           <h2>Two-robot sync <svg aria-hidden="true"><use href="#arrow"/></svg></h2>
           <p>Carry a rigid composite panel with two arms. Compare independent moves against duration-stretched and coupled 12-DOF plans.</p>
           <span class="robot"><svg aria-hidden="true"><use href="#arm"/></svg>2 × Universal Robots UR5</span>
+        </div>
+      </a>
+      <a class="card" href="benchmarks/">
+        <img width="500" height="350" src="docs/previews/benchmarks.svg" alt="At 321 points, vegam produces constant-acceleration output 14.57 times faster than TOPPRA Python">
+        <div class="description">
+          <h2>Trajectory benchmarks <svg aria-hidden="true"><use href="#arrow"/></svg></h2>
+          <p>Replay a move with live joint traces. Change the grid size to compare four engines and see how TOPPRA3 limits jerk.</p>
+          <span class="robot"><svg aria-hidden="true"><use href="#arm"/></svg>Universal Robots UR5e and UR5</span>
         </div>
       </a>
     </div>

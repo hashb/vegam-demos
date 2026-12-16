@@ -8,6 +8,8 @@ WebAssembly. **[Open the demos](https://hashb.github.io/vegam-demos/)**
 The demos run client-side, with planning in WebAssembly and three.js for
 the scenes. The site is plain ES modules with no build step.
 
+[Open the interactive benchmarks](https://hashb.github.io/vegam-demos/benchmarks/)
+to replay a UR5e transfer, inspect joint jerk and explore timing by grid size.
 The [UR5e benchmark](benchmarks/ur5e/) compares vegam, TOPPRA Python and
 two TOPPRA C++ builds from path construction through 2 ms position sampling.
 See [all benchmarks](benchmarks/) for the standalone solver and trajectory studies.
