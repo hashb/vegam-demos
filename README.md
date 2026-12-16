@@ -5,8 +5,12 @@ jerk-limited time-optimal path parametrization library, compiled to
 WebAssembly. **[Open the demos](https://hashb.github.io/vegam-demos/)**
 (GitHub Pages, served from `main`).
 
-Everything runs client-side, with planning in WebAssembly and three.js for
+The demos run client-side, with planning in WebAssembly and three.js for
 the scenes. The site is plain ES modules with no build step.
+
+The [native benchmarks](benchmarks/) measure solve time and trajectory quality.
+The [three-way TOPPRA comparison](benchmarks/toppra_comparison/) includes runnable scripts,
+raw timings and a separate optimized C++ experiment.
 
 ## Demos
 
@@ -290,6 +294,8 @@ python3 -m http.server                     # then open http://localhost:8000/
 
 ## Credits and licenses
 
+- The [benchmark suite](benchmarks/) uses the [Apache 2.0 license](benchmarks/LICENSE).
+  The [toppra patch](benchmarks/toppra_comparison/toppra-cpp.patch) uses [MIT](benchmarks/toppra_comparison/TOPPRA-LICENSE).
 - Windshield from the National Crash Analysis Center at George Washington
   University via [NHTSA](https://www.nhtsa.gov/crash-simulation-vehicle-models).
   Gearbox built with [bd_warehouse](https://github.com/gumyr/bd_warehouse)

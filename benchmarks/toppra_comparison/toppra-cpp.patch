@@ -1,0 +1,143 @@
+--- a/cpp/src/toppra/geometric_path/piecewise_poly_path.cpp
++++ b/cpp/src/toppra/geometric_path/piecewise_poly_path.cpp
+@@ -106,77 +106,57 @@
+ void computePPolyCoefficients(const Vectors &positions, const Vector &times,
+                               const BoundaryCondFull &bc_type,
+                               Matrices &coefficients) {
+-  // h(i) = t(i+1) - t(i)
+-  Vector h(times.rows() - 1);
+-  for (auto i = 0u; i < h.rows(); i++) {
+-    h(i) = times(i + 1) - times(i);
++  const Eigen::Index n = times.size();
++  const Vector h = times.tail(n - 1) - times.head(n - 1);
++  const Eigen::Index dof = positions.front().size();
++  Vector diag(n), lower = h, upper = h;
++  Matrix rhs(dof, n);
++  for (Eigen::Index i = 1; i < n - 1; ++i) {
++    diag[i] = 2 * (h[i - 1] + h[i]);
++    rhs.col(i) = 3 * (positions[i + 1] - positions[i]) / h[i] -
++                 3 * (positions[i] - positions[i - 1]) / h[i - 1];
+   }
+
+-  // Construct the tri-diagonal matrix A based on spline continuity criteria
+-  Matrix A = Matrix::Zero(times.rows(), times.rows());
+-  for (auto i = 1u; i < A.rows() - 1; i++) {
+-    A.row(i).segment(i - 1, 3) << h(i - 1), 2 * (h(i - 1) + h(i)), h(i);
++  if (bc_type[0].order == 1) {
++    diag[0] = 2 * h[0];
++    rhs.col(0) = 3 * ((positions[1] - positions[0]) / h[0] - bc_type[0].values);
++  } else {
++    diag[0] = 2;
++    upper[0] = 0;
++    rhs.col(0) = bc_type[0].values;
+   }
+-
+-  // Construct B based on spline continuity criteria
+-  Vectors B(positions.at(0).rows());
+-  for (auto i = 0u; i < B.size(); i++) {
+-    B[i].resize(times.rows());
+-    for (auto j = 1u; j < A.rows() - 1; j++) {
+-      B[i](j) = 3 * (positions[j + 1](i) - positions[j](i)) / h(j) -
+-                3 * (positions[j](i) - positions[j - 1](i)) / h(j - 1);
+-    }
++  if (bc_type[1].order == 1) {
++    diag[n - 1] = 2 * h[n - 2];
++    rhs.col(n - 1) = 3 * (bc_type[1].values -
++                          (positions[n - 1] - positions[n - 2]) / h[n - 2]);
++  } else {
++    diag[n - 1] = 2;
++    lower[n - 2] = 0;
++    rhs.col(n - 1) = bc_type[1].values;
+   }
+
+-  // Insert boundary conditions to A and B
+-  if (bc_type[0].order == 1) {
+-    A.row(0).segment(0, 2) << 2 * h(0), h(0);
+-    for (auto i = 0u; i < B.size(); i++) {
+-      B[i](0) = 3 * (positions[1](i) - positions[0](i)) / h(0) -
+-                3 * bc_type[0].values(i);
+-    }
+-  } else if (bc_type[0].order == 2) {
+-    A(0, 0) = 2;
+-    for (auto i = 0u; i < B.size(); i++) {
+-      B[i](0) = bc_type[0].values(i);
+-    }
++  // Positive knot spacings make this tridiagonal system strictly diagonally
++  // dominant. Eliminate once for all joints, then back-substitute in place.
++  for (Eigen::Index i = 1; i < n; ++i) {
++    const value_type factor = lower[i - 1] / diag[i - 1];
++    diag[i] -= factor * upper[i - 1];
++    rhs.col(i) -= factor * rhs.col(i - 1);
+   }
+-
+-  if (bc_type[1].order == 1) {
+-    A.row(A.rows() - 1).segment(A.cols() - 2, 2) << h(h.rows() - 1),
+-        2 * h(h.rows() - 1);
+-    for (auto i = 0u; i < B.size(); i++) {
+-      B[i](B[i].rows() - 1) =
+-          3 * bc_type[1].values(i) - 3 *
+-                                         (positions[positions.size() - 1](i) -
+-                                          positions[positions.size() - 2](i)) /
+-                                         h(h.rows() - 1);
+-    }
+-  } else if (bc_type[1].order == 2) {
+-    A(A.rows() - 1, A.cols() - 1) = 2;
+-    for (auto i = 0u; i < B.size(); i++) {
+-      B[i](B[i].rows() - 1) = bc_type[1].values(i);
+-    }
++  rhs.col(n - 1) /= diag[n - 1];
++  for (Eigen::Index i = n - 2; i >= 0; --i) {
++    rhs.col(i) -= upper[i] * rhs.col(i + 1);
++    rhs.col(i) /= diag[i];
+   }
+
+-  // Solve AX = B
+-  Vectors X(positions[0].rows());
+-  for (auto i = 0u; i < X.size(); i++) {
+-    X[i].resize(times.rows());
+-    X[i] = A.colPivHouseholderQr().solve(B[i]);
++  for (Eigen::Index i = 0; i < n - 1; ++i) {
++    Matrix& c = coefficients[i];
++    c.resize(4, dof);
++    c.row(0) = ((rhs.col(i + 1) - rhs.col(i)) / (3 * h[i])).transpose();
++    c.row(1) = rhs.col(i).transpose();
++    c.row(2) = ((positions[i + 1] - positions[i]) / h[i] -
++                h[i] / 3 * (2 * rhs.col(i) + rhs.col(i + 1))).transpose();
++    c.row(3) = positions[i].transpose();
+   }
+-
+-  // Insert spline coefficients
+-  for (auto i = 0u; i < coefficients.size(); i++) {
+-    coefficients[i].resize(4, positions[0].rows());
+-    for (auto j = 0u; j < coefficients[i].cols(); j++) {
+-      coefficients[i](0, j) = (X[j](i + 1) - X[j](i)) / (3 * h(i));
+-      coefficients[i](1, j) = X[j](i);
+-      coefficients[i](2, j) = (positions[i + 1](j) - positions[i](j)) / h(i) -
+-                              h(i) / 3 * (2 * X[j](i) + X[j](i + 1));
+-      coefficients[i](3, j) = positions[i](j);
+-    }
+-  }
+ }
+ }
+
+@@ -217,13 +197,14 @@
+
+ Vector PiecewisePolyPath::eval_single(value_type pos, int order) const {
+   assert(order < 3 && order >= 0);
++  const auto segment = findSegmentIndex(pos);
++  const auto& coeff = getCoefficient(segment, order);
++  const value_type delta = pos - m_breakpoints[segment];
+   Vector v(m_dof);
+-  v.setZero();
+-  size_t seg_index = findSegmentIndex(pos);
+-  auto coeff = getCoefficient(seg_index, order);
+-  for (int power = 0; power < m_degree + 1; power++) {
+-    v += coeff.row(power) *
+-         pow(pos - m_breakpoints[seg_index], m_degree - power);
++  for (Eigen::Index j = 0; j < m_dof; ++j) {
++    value_type value = coeff(0, j);
++    for (int k = 1; k <= m_degree; ++k) value = value * delta + coeff(k, j);
++    v[j] = value;
+   }
+   return v;
+ }
