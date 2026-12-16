@@ -2,10 +2,14 @@ import {grids, jerkLimit} from './motion.js';
 
 const engines = {
   vegam: ['vegam', 'blue'],
-  toppra_cpp_optimized: ['TOPPRA C++ (patched)', 'teal'],
+  toppra_cpp_optimized: ['TOPPRA C++ (patched)', 'teal', 'https://github.com/hashb/toppra/pull/5'],
   toppra_python: ['TOPPRA Python', 'orange'],
   toppra_cpp: ['TOPPRA C++', 'purple'],
 };
+
+function engineLabel([name, , url]) {
+  return url ? `<a href="${url}" target="_blank" rel="noopener" title="View the spline patch on GitHub (opens in a new tab)">${name}</a>` : name;
+}
 
 const phases = [
   ['Preprocessing', 'preprocessing_ms', 'pre'],
@@ -141,19 +145,18 @@ function bars(rows) {
     const ratio = baseline / row.compute_ms;
     const text = ratio === 1 ? '1× baseline' : ratio > 1 ? ratio.toFixed(2)+'× faster' : (1/ratio).toFixed(2)+'× slower';
     return `<div class="bar" style="--color:var(--${color})">
-      <div class="row"><span>${name}</span><strong>${text}</strong></div>
+      <div class="row"><span>${engineLabel(engines[row.engine])}</span><strong>${text}</strong></div>
       <div class="track" title="${ratio === 1 ? name : text + ' than baseline TOPPRA Python'}"><i style="width:${100*best/row.compute_ms}%"></i></div>
       <div class="parts">10th–90th percentile · ${row.compute_p10_ms.toFixed(3)}–${row.compute_p90_ms.toFixed(3)} ms</div></div>`;
   }).join('');
   $('stacks').innerHTML = rows.map(row => {
-    const [name] = engines[row.engine];
     const total = phases.reduce((sum, [, key]) => sum + row[key], 0);
     const pieces = phases.map(([label, key, color]) => {
       const value = row[key].toFixed(3);
       return `<i title="${label} · ${value} ms" style="--color:var(--${color});width:${100*row[key]/total}%"></i>`;
     });
     return `<div class="bar">
-      <div class="row"><span>${name}</span><strong>${row.compute_ms.toFixed(3)} ms</strong></div>
+      <div class="row"><span>${engineLabel(engines[row.engine])}</span><strong>${row.compute_ms.toFixed(3)} ms</strong></div>
       <div class="track">${pieces.join('')}</div>
       <div class="parts">${phases.map(([label, key, color]) => `<span style="--color:var(--${color})" title="${label}">${row[key].toFixed(3)} ms</span>`).join('')}</div></div>`;
   }).join('');
@@ -168,7 +171,8 @@ export function comparison(data, grid) {
   $('tradeText').textContent = `Going from ${first.grid_points} to ${last.grid_points} points shortens the median move by
     ${((first.duration_s-last.duration_s)*1000).toFixed(1)} ms. Each line connects seven grid sizes. The outlined points mark the selected grid.`;
   $('tradeTitle').textContent = $('output').selectedOptions[0].text + ' · ' + grid + ' points';
-  $('engines').innerHTML = Object.values(engines).map(([name, color]) => `<span style="--color:var(--${color})">${name}</span>`).join('');
+  $('engines').innerHTML = Object.values(engines).map(engine =>
+    `<span style="--color:var(--${engine[1]})">${engineLabel(engine)}</span>`).join('');
   const plot = $('scatter');
   plot.innerHTML = '<svg></svg>';
   const svg = plot.firstChild;
@@ -179,19 +183,24 @@ export function comparison(data, grid) {
   let html = label(0, 12, 'Motion duration (s)', 'start') + label((left+right)/2, bottom+44, 'Compute time (ms) · log scale');
   for (const v of ticks) html += rule(x(v), top, x(v), bottom) + label(x(v), bottom+20, v);
   for (const v of [1.77, 1.78, 1.79, 1.80, 1.81, 1.82]) html += rule(left, y(v), right, y(v)) + label(left-8, y(v)+4, v.toFixed(2), 'end');
-  const describe = r => `${engines[r.engine][0]} · ${r.grid_points} points · ${r.compute_ms.toFixed(3)} ms compute · ${r.duration_s.toFixed(5)} s motion`;
+  const details = r => ` · ${r.grid_points} points · ${r.compute_ms.toFixed(3)} ms compute · ${r.duration_s.toFixed(5)} s motion`;
+  function inspect(r) {
+    $('inspection').innerHTML = engineLabel(engines[r.engine]);
+    $('inspection').append(details(r));
+  }
   for (const group of rows) {
     const color = 'var(--'+engines[group[0].engine][1]+')';
     html += `<polyline points="${group.map(r => x(r.compute_ms)+','+y(r.duration_s)).join(' ')}" fill="none" stroke="${color}" stroke-width="2"/>`;
     for (const r of group) {
       const selected = r.grid_points === grid;
       html += `<circle cx="${x(r.compute_ms)}" cy="${y(r.duration_s)}" r="${selected ? 5.5 : 4.3}" tabindex="0"
-        aria-label="${describe(r)}" fill="${selected ? 'var(--surface)' : color}" stroke="${selected ? color : 'var(--surface)'}" stroke-width="${selected ? 3 : 1.25}"/>`;
+        aria-label="${engines[r.engine][0]}${details(r)}" fill="${selected ? 'var(--surface)' : color}" stroke="${selected ? color : 'var(--surface)'}" stroke-width="${selected ? 3 : 1.25}"/>`;
     }
   }
   svg.innerHTML = html;
-  $('inspection').textContent = describe(rows[0][grids.indexOf(grid)]);
-  for (const dot of svg.querySelectorAll('circle')) {
-    dot.onpointerenter = dot.onfocus = dot.onclick = () => { $('inspection').textContent = dot.getAttribute('aria-label'); };
-  }
+  inspect(rows[0][grids.indexOf(grid)]);
+  const points = rows.flat();
+  svg.querySelectorAll('circle').forEach((dot, i) => {
+    dot.onpointerenter = dot.onfocus = dot.onclick = () => inspect(points[i]);
+  });
 }

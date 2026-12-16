@@ -18,7 +18,7 @@ for Cross across all four libraries.
 | vegam | 0.085 | 0.187 | 0.013 | **0.283** | 1.779 |
 | TOPPRA Python | 0.394 | 2.359 | 0.021 | 2.791 | 1.779 |
 | TOPPRA C++ | 0.187 | 20.198 | 0.097 | 20.488 | 1.779 |
-| TOPPRA C++ (patched) | 0.090 | 0.249 | 0.043 | 0.385 | 1.779 |
+| [TOPPRA C++ (patched)](https://github.com/hashb/toppra/pull/5) | 0.090 | 0.249 | 0.043 | 0.385 | 1.779 |
 
 The largest difference comes from constructing the cubic. At 801 grid points,
 the baseline and patched C++ builds took 0.536 ms and 0.533 ms to compute
@@ -36,7 +36,7 @@ method for evaluation.
 | vegam | 0.052 | 0.156 | 0.012 | **0.222** | 1.779 |
 | TOPPRA Python | 0.321 | 2.377 | 0.547 | 3.230 | 1.779 |
 | TOPPRA C++ | 0.175 | 0.219 | 0.085 | 0.479 | 1.779 |
-| TOPPRA C++ (patched) | 0.072 | 0.216 | 0.045 | 0.332 | 1.779 |
+| [TOPPRA C++ (patched)](https://github.com/hashb/toppra/pull/5) | 0.072 | 0.216 | 0.045 | 0.332 | 1.779 |
 
 ## Reading the results
 
@@ -111,58 +111,31 @@ below 0.34 µs and the largest position difference below 0.00000041 rad.
 
 ## Reproduce
 
-To redraw both figures from the committed CSV summaries, run the following
-from the demos repository root with NumPy and Matplotlib installed.
+From the demos repository root, with the [prerequisites](../#reproduce) installed, run
 
 ```sh
-python benchmarks/ur5e/report.py benchmarks/ur5e/results/m4-max
+make bench-ur5e
 ```
+
+The runner writes 3,360 trials, 42 agreement checks, per-path and pooled
+summaries and both plots to `build/bench/results/ur5e/`. Use `make bench`
+to include all five other studies or `make bench-plots` to redraw the
+published plots without access to vegam.
+
+The [build script](../../scripts/bench.sh) pins vegam at `0e7512c` and
+builds both C++ variants in isolation. The baseline uses the
+[trajectory bindings](https://github.com/hashb/toppra/pull/4) at `7a7bbca`.
+[TOPPRA C++ (patched)](https://github.com/hashb/toppra/pull/5) at `125d6fc`
+adds the spline changes on top of those bindings.
 
 The recorded run used an Apple M4 Max, macOS 27.2.1 arm64, CPython 3.12.13,
 Apple Clang 21, Eigen 3.4.0 and C++17 Release builds with `-O3 -DNDEBUG`.
 The runner sets BLAS and OpenMP thread limits to one.
 
-To collect new timings, use a clean Python 3.12 environment with CMake,
-Ninja and Eigen 3.4 available. Set `CMAKE_PREFIX_PATH` if needed for Eigen.
-Use fresh build directories. The two checkouts below isolate the
-[bindings](https://github.com/hashb/toppra/pull/4) and the same bindings
-with the [spline patch](https://github.com/hashb/toppra/pull/5).
+To customize a run after setup, pass options to the Python runner directly.
 
 ```sh
-SUITE="$PWD/benchmarks/ur5e"
-VEGAM="$PWD/build/vegam-src"
-TOPPRA="$PWD/build/toppra-src"
-OPT="$PWD/build/toppra-opt-src"
-
-git clone https://github.com/hashb/vegam-topp3-dev.git "$VEGAM"
-git -C "$VEGAM" checkout 0e7512c33421f58bdf36c08d92b256c519868ff5
-git clone https://github.com/hashb/toppra.git "$TOPPRA"
-git -C "$TOPPRA" fetch origin refs/pull/4/head refs/pull/5/head
-git -C "$TOPPRA" checkout 7a7bbcaa1a47c324964d4f013a1e21642edc9eac
-mkdir -p "$OPT"
-git -C "$TOPPRA" archive HEAD | tar -x -C "$OPT"
-OPT_COMMIT=122594d9161826dd56b9160ac29ccd3c94a4e498
-git -C "$TOPPRA" diff "$OPT_COMMIT^" "$OPT_COMMIT" | patch -d "$OPT" -p1
-
-python -m pip install numpy==2.5.5 scipy==1.18.1 Cython==3.3.2 matplotlib==3.11.2 \
-  setuptools wheel pybind11==3.0.1 nanobind==3.1.0 scikit-build-core==0.12.2 pytest
-python -m pip install --no-build-isolation -e "$TOPPRA/python"
-python -m pip install --no-build-isolation "$VEGAM" -Ccmake.build-type=Release -Ccmake.define.CMAKE_CXX_STANDARD=17
-
-build_toppra_variant() {
-  cmake -S "$SUITE" -B "$1" -GNinja -DCMAKE_BUILD_TYPE=Release \
-    -DTOPPRA_SOURCE_DIR="$2" -DPython_EXECUTABLE="$(python -c 'import sys; print(sys.executable)')" \
-    -Dpybind11_DIR="$(python -m pybind11 --cmakedir)"
-  cmake --build "$1" --parallel
-}
-build_toppra_variant build/stock "$TOPPRA"
-build_toppra_variant build/optimized "$OPT"
-python -m pytest -q benchmarks/ur5e
-python benchmarks/ur5e/run.py --directory build/ur5e
+build/bench/env/bin/python benchmarks/ur5e/run.py \
+  --stock build/bench/stock --optimized build/bench/patched \
+  --outputs cubic --grid-points 41 81 --reps 1 --warmups 0
 ```
-
-The runner keeps individual timings in a local `trials.csv` alongside the
-summaries, validation checks and plots. Git ignores the raw timings.
-
-For a quick check, add `--reps 1 --warmups 0 --grid-points 41 81`.
-Use `--outputs cubic` or `--outputs constant` for one trajectory type.

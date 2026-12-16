@@ -5,6 +5,41 @@ loads the recorded [engine timings](ur5e/results/m4-max/scaling.csv) and
 [scene summaries](results/m4-max/scene_retiming/summary.csv) directly.
 To preview it locally, serve the repository root over HTTP and open `/benchmarks/`.
 
+## Reproduce
+
+From the demos repository root, run
+
+```sh
+make bench
+```
+
+This builds the engines, runs the four-way UR5e comparison and all five
+studies, then writes CSVs and plots under `build/bench/results/`. The first
+run downloads dependencies. Subsequent runs reuse the local build. The
+published M4 Max data stays untouched. Timings will vary by machine.
+
+| Command | Workload | Output under `build/bench/` |
+|---|---|---|
+| `make bench` | Full suite with the published settings | `results/` |
+| `make bench-quick` | One trial per case, two UR5e grids and smaller input sets | `quick/` |
+| `make bench-ur5e` | Only the full four-engine comparison, skipping VAMP | `results/ur5e/` |
+| `make bench-plots` | Redraw all seven plots from the published CSVs | `plots/` |
+
+On a system with Bash, **redrawing plots** requires only Make and [uv](https://docs.astral.sh/uv/).
+**Collecting timings** also needs Git, curl, tar, CMake, a C++17 compiler
+and read access to [vegam](https://github.com/hashb/vegam-topp3-dev).
+Without Make, run `bash scripts/bench.sh` with `all`, `quick`, `ur5e` or `plots`.
+
+The [script](../scripts/bench.sh) exports the pinned commits from sibling
+Git repositories `../vegam-topp3-dev` and `../toppra` when available. Set
+`VEGAM_SOURCE_DIR` or `TOPPRA_SOURCE_DIR` to use other local clones. Missing
+commits are fetched from GitHub over SSH for private vegam and HTTPS for
+TOPPRA. No checkout is switched or edited. The script provisions Python 3.12,
+Eigen 3.4.0, the [two C++ builds](ur5e/#reproduce) and, for the full and
+quick runs, VAMP 0.6.4 with the UR5 scene data.
+
+## Interactive replay
+
 The replay builds the UR5e transfers from [workload.py](ur5e/workload.py) in
 JavaScript and displays the joint angles on the gallery's UR5 model.
 The live time covers one [WASM](../wasm/) solve on the current device.
@@ -62,35 +97,17 @@ compliance.
 
 ## Run a study
 
-Run commands from the demos repository root. Use Python 3.12, NumPy, Matplotlib
-and a [vegam checkout](https://github.com/hashb/vegam-topp3-dev). For the recorded
-build, see the [UR5e environment and pinned versions](ur5e/#reproduce).
-The native targets need a C++17 compiler, CMake and Eigen 3.4.
+After `make bench-quick`, use the same environment to rerun a single study.
 
 ```sh
-VEGAM="$PWD/../vegam-topp3-dev"
-python -m pip install numpy matplotlib "$VEGAM"
-cmake -S benchmarks -B build/benchmarks -DCMAKE_BUILD_TYPE=Release -DVEGAM_SOURCE_DIR="$VEGAM"
-cmake --build build/benchmarks --config Release --parallel
-
-python benchmarks/run_study.py solver_scaling
-python benchmarks/run_study.py waypoint_quality
-python benchmarks/run_study.py grid_convergence
-python benchmarks/run_study.py path_blending
+build/bench/env/bin/python benchmarks/run_study.py solver_scaling --bin-dir build/bench/native
+build/bench/env/bin/python benchmarks/run_study.py grid_convergence --problems 10
 ```
 
-Each command writes `summary.csv`, `report.png` and a local `trials.csv` under
-`build/<study>/`. Only summaries and plots are checked in. Use `--directory`
-to choose another output folder, `--reps` and `--warmups` to adjust repeats,
-or `--help` for study options. To redraw a saved plot with just NumPy and Matplotlib.
-
-```sh
-python benchmarks/run_study.py grid_convergence --plot-only --directory benchmarks/results/m4-max/grid_convergence
-```
-
-For an installed vegam CMake package, replace `-DVEGAM_SOURCE_DIR=...` with
-`-DCMAKE_PREFIX_PATH=/path/to/install`. Use `--bin-dir build/benchmarks/Release`
-for multi-configuration generators. The C++ executables emit CSV to the runner.
+The runner writes `summary.csv`, `report.png` and `trials.csv` to
+`build/<study>/` by default. Use `--directory` to choose another folder,
+`--reps` and `--warmups` to adjust repeats, or `--help` for study options.
+Both solver scaling and waypoint quality use the native binaries.
 
 ### Workloads
 
@@ -116,23 +133,19 @@ for multi-configuration generators. The C++ executables emit CSV to the runner.
 
 ### Scene retiming with VAMP
 
-Use the [Python TOPPRA installation](ur5e/#reproduce) for the reference
-implementation. Install VAMP with Eigen available to CMake. On Apple Silicon
-the recorded run used native arm64 builds. Set `CMAKE_PREFIX_PATH` to the
-Eigen install prefix if it is outside CMake's search path.
+The recorded scenes use the dataset’s **UR5** model. The script downloads
+the [pinned VAMP resources](https://github.com/KavrakiLab/vamp/tree/7a5052da0565ac17825af217ea82978ad46b28f6/resources)
+for UR5. To rerun the scene study after `make bench-quick`, use
 
 ```sh
-python -m pip install fire tqdm pyyaml vamp-planner==0.6.4 \
-  -C 'cmake.define.VAMP_ROBOT_MODULES=ur5;panda' -C 'cmake.define.VAMP_ROBOT_STRUCTS=UR5;Panda'
-git clone https://github.com/KavrakiLab/vamp.git build/vamp
-git -C build/vamp checkout 7a5052da0565ac17825af217ea82978ad46b28f6
-python build/vamp/resources/problem_tar_to_pkl_json.py --robot ur5
-python benchmarks/run_study.py scene_retiming --vamp-resources build/vamp/resources
+build/bench/env/bin/python benchmarks/run_study.py scene_retiming \
+  --vamp-resources build/bench/src/7a5052da0565ac17825af217ea82978ad46b28f6/resources
 ```
 
-The recorded scenes use the dataset's **UR5** model. For Panda, convert
-`--robot panda` and pass the same flag to the runner. Optional `--torque`
-uses Pinocchio (`pip install pin`). Use `--deviation` for another TOPPRA3 variant.
+For Panda, download its problems archive too, convert it with
+`problem_tar_to_pkl_json.py --robot panda` and pass the same flag to the
+runner. Optional `--torque` needs Pinocchio and the robot's URDF from the
+same VAMP resources directory. Use `--deviation` for another TOPPRA3 variant.
 
 The runner takes the first 20 problems in each of seven scene families.
 Two inputs were invalid. Of the remaining 138, four had no collision-free
