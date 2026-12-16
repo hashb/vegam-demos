@@ -19,6 +19,11 @@ const resume = playbackLoop(0.2, 1);
 close(resume(5000, 1), 0.2);
 close(resume(5500, 2), 0.2); // one whole loop
 close(resume(9000, 0.25), 0.075); // carry the remainder into the next loop
+close(resume(9500, 1, false), 0.575); // disabling looping preserves the current position
+assert.equal(resume(10000, 1, false), 1); // finish at the final pose, even after a late frame
+const once = playbackLoop(0, 1);
+close(once(0, 1, false), 0);
+close(once(1100, 1, true), 0.1); // enable looping mid-move
 const times = {t: [0, 0.002, 0.004, 0.0041], duration: 0.0041};
 assert.equal(sampleIndex(times, -0.01), 0);
 assert.equal(sampleIndex(times, 1), 3);

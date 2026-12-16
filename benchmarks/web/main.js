@@ -5,6 +5,7 @@ import {comparison, jerkComparison, summary, traces} from './charts.js';
 const $ = id => document.getElementById(id);
 const time = $('time');
 const play = $('play');
+const loop = $('loop');
 let solver, samples, view, chart, timings;
 // Show the transfer on first load, then play the whole move unless scrubbed.
 let progress = 0.60, preview = true, playing = false, advance, frame;
@@ -37,9 +38,10 @@ function toggle(on) {
 }
 function tick(now) {
   if (!playing) return;
-  progress = advance(now, Number($('rate').value));
+  progress = advance(now, Number($('rate').value), loop.getAttribute('aria-pressed') === 'true');
   paint();
-  frame = requestAnimationFrame(tick);
+  if (progress === 1) toggle(false);
+  else frame = requestAnimationFrame(tick);
 }
 function scrub(fraction) {
   preview = false;
@@ -48,6 +50,11 @@ function scrub(fraction) {
   paint();
 }
 play.onclick = () => toggle(!playing);
+loop.onclick = () => {
+  const enabled = loop.getAttribute('aria-pressed') !== 'true';
+  loop.setAttribute('aria-pressed', String(enabled));
+  loop.title = enabled ? 'Disable looping' : 'Enable looping';
+};
 time.oninput = () => scrub(Number(time.value));
 $('traces').onpointerdown = e => {
   if (!chart || play.disabled) return;

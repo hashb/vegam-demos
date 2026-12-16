@@ -72,6 +72,9 @@
         <button id="play" aria-label="Play" disabled>
           <svg viewBox="0 0 24 24"><path id="playIcon" fill="currentColor" stroke="none" d="M6 3v18l15-9Z"/></svg>
         </button>
+        <button id="loop" aria-label="Loop" aria-pressed="true" title="Disable looping">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m17 2 4 4-4 4M21 6H7a4 4 0 0 0-4 4v1m4 11-4-4 4-4M3 18h14a4 4 0 0 0 4-4v-1"/></svg>
+        </button>
         <output id="elapsed" for="time" aria-live="off">0.000 s</output>
         <input type="range" id="time" value="0" min="0" max="1" step="0.001" aria-label="Playback time" disabled>
         <select id="rate" aria-label="Playback speed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>

@@ -15,10 +15,11 @@ const clamp = t => Math.max(0, Math.min(1, t));
 // precede the click handler's performance.now(), even on a fast device.
 export function playbackLoop(start, duration) {
   let previous, progress = start;
-  return (now, rate) => {
+  return (now, rate, loop = true) => {
     const elapsed = Math.max(0, now - (previous ?? now));
     previous = now;
-    progress = (progress + elapsed * rate / (1000 * duration)) % 1;
+    const next = progress + elapsed * rate / (1000 * duration);
+    progress = loop ? next % 1 : Math.min(1, next);
     return progress;
   };
 }

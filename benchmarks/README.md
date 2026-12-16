@@ -42,8 +42,8 @@ quick runs, VAMP 0.6.4 with the UR5 scene data.
 
 The replay builds the UR5e transfers from [workload.py](ur5e/workload.py) in
 JavaScript and displays the joint angles on the gallery's UR5 model.
-Playback loops at the selected speed. Pause or scrub to hold a pose, then
-press Play to resume from there.
+Playback loops by default. Turn off **Loop** beside Play to stop at the end
+of the current move. Pause or scrub to hold a pose, then press Play to resume.
 The live time covers one [WASM](../wasm/) solve on the current device.
 TOPPRA uses constant acceleration with enforcement off. TOPPRA3 adds a
 200 rad/s³ joint jerk limit and can refine the requested grid. Only the

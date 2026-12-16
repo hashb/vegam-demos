@@ -80,6 +80,11 @@ input[type=range]::-moz-range-progress, input[type=range]::-moz-range-thumb { ba
 .transport { gap:18px; border-top:1px solid var(--line); padding:14px 24px; font-size:14px }
 #play { color:white; background:#1d64d4; width:38px; height:38px; border-radius:50%; border:0; flex:none }
 #play:hover { background:#194eae }
+#loop { position:relative; width:38px; height:38px; flex:none; padding:0; margin-inline:-6px; border:none; border-radius:50%; color:var(--muted); background:transparent }
+#loop svg { stroke-width:2 }
+#loop:hover { background:var(--soft) }
+#loop[aria-pressed=true] { color:var(--blue) }
+#loop[aria-pressed=true]::after { content:""; position:absolute; bottom:3px; width:4px; height:4px; border-radius:50%; background:currentColor }
 #time { flex:1 }
 #elapsed { font:13px ui-monospace,monospace }
 .note,.foot,.legend { font-size:13px }
@@ -187,6 +192,8 @@ footer a:first-child { margin-right:auto }
   .metric strong { font-size:15px }
 }
 @media(max-width:560px) {
+  #loop { margin-inline:-3px }
+  .transport { gap:8px; padding-inline:12px }
   nav { height:58px; gap:16px }
   .back { padding-left:14px }
   .brand { font-size:23px }
