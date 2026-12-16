@@ -18,12 +18,12 @@ for Cross across all four libraries.
 | vegam | 0.085 | 0.187 | 0.013 | **0.283** | 1.779 |
 | TOPPRA Python | 0.394 | 2.359 | 0.021 | 2.791 | 1.779 |
 | TOPPRA C++ | 0.187 | 20.198 | 0.097 | 20.488 | 1.779 |
-| TOPPRA C++ optimized | 0.090 | 0.249 | 0.043 | 0.385 | 1.779 |
+| TOPPRA C++ (patched) | 0.090 | 0.249 | 0.043 | 0.385 | 1.779 |
 
 The largest difference comes from constructing the cubic. At 801 grid points,
-the baseline and optimized C++ builds took 0.536 ms and 0.533 ms to compute
+the baseline and patched C++ builds took 0.536 ms and 0.533 ms to compute
 path speeds. Fitting the output spline took **285.708 ms vs 0.090 ms**.
-The [optimization](https://github.com/hashb/toppra/pull/5) replaces repeated
+The [patch](https://github.com/hashb/toppra/pull/5) replaces repeated
 dense factorizations with one tridiagonal solve across joints and uses Horner's
 method for evaluation.
 
@@ -36,7 +36,7 @@ method for evaluation.
 | vegam | 0.052 | 0.156 | 0.012 | **0.222** | 1.779 |
 | TOPPRA Python | 0.321 | 2.377 | 0.547 | 3.230 | 1.779 |
 | TOPPRA C++ | 0.175 | 0.219 | 0.085 | 0.479 | 1.779 |
-| TOPPRA C++ optimized | 0.072 | 0.216 | 0.045 | 0.332 | 1.779 |
+| TOPPRA C++ (patched) | 0.072 | 0.216 | 0.045 | 0.332 | 1.779 |
 
 ## Reading the results
 
@@ -126,7 +126,7 @@ To collect new timings, use a clean Python 3.12 environment with CMake,
 Ninja and Eigen 3.4 available. Set `CMAKE_PREFIX_PATH` if needed for Eigen.
 Use fresh build directories. The two checkouts below isolate the
 [bindings](https://github.com/hashb/toppra/pull/4) and the same bindings
-with the [spline optimization](https://github.com/hashb/toppra/pull/5).
+with the [spline patch](https://github.com/hashb/toppra/pull/5).
 
 ```sh
 SUITE="$PWD/benchmarks/ur5e"

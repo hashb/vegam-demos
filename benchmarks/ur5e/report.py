@@ -11,7 +11,7 @@ STYLES = {
     "vegam": ("vegam", "#007765", "o"),
     "toppra_python": ("TOPPRA Python", "#7950b4", "s"),
     "toppra_cpp": ("TOPPRA C++", "#bb481d", "^"),
-    "toppra_cpp_optimized": ("TOPPRA C++ optimized", "#1463b0", "D"),
+    "toppra_cpp_optimized": ("TOPPRA C++ (patched)", "#1463b0", "D"),
 }
 TITLES = {"cubic": "Cubic spline", "constant": "Constant acceleration"}
 PHASES = ("preprocessing_ms", "solving_ms", "postprocessing_ms")

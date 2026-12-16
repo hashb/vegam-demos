@@ -4,7 +4,7 @@
     <text x="36" y="48" font-size="22">Speedup vs. TOPPRA Python</text>
     <text x="36" y="77" font-weight="400" fill="#506780">Constant acceleration · 321 grid points</text>
     <text x="36" y="122">vegam</text>
-    <text x="36" y="180">TOPPRA C++ optimized</text>
+    <text x="36" y="180">TOPPRA C++ (patched)</text>
     <text x="36" y="238">TOPPRA C++</text>
     <text x="36" y="296">TOPPRA Python</text>
     <g text-anchor="end">
