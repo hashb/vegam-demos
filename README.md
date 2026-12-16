@@ -283,6 +283,8 @@ over a center fixture. Compare four coordination strategies:
   `hole-drilling/`, `two-robot-sync/`: the demos. The planners run
   in web workers and in Node.js.
 - `shared/`: shared demo layout styles and uPlot chart helpers.
+- `examples/`: each demo's planning as a standalone C++ program and Python
+  script. See [`examples/README.md`](examples/README.md).
 - `ext/`: C++ extensions built into the vegam module without changing vegam
   (dynamics, torque limits, process wrench, suction grip, tool-frame limits,
   image-space velocity, tray friction, tool deflection). See [`ext/README.md`](ext/README.md).

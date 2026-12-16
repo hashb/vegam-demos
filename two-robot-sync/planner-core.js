@@ -39,7 +39,7 @@ function worldTcp(q, baseOffset) {
   };
 }
 
-function buildGeometry() {
+export function buildGeometry() {
   const wpsA = [], wpsB = [], wps12 = [];
   const syncIndices = []; // waypoint index of each SYNC_POSES station
   const segWpsA = [], segWpsB = [];

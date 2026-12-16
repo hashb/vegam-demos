@@ -1,0 +1,8 @@
+extend = "../../benchmarks/ruff.toml"
+
+[lint]
+# zip() over arrays of the same length reads better without strict=True here.
+extend-ignore = ["B905"]
+
+[lint.isort]
+known-first-party = ["vegam", "common"]

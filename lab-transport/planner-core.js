@@ -32,7 +32,7 @@ function solveWaypoints(points, seed) {
   });
 }
 
-function geometry() {
+export function geometry() {
   const { rack, bypass, analyzer } = STATIONS;
   // A tilted traverse in front of the middle station exercises the moving
   // tray normal. The starts and ends are level for pickup and delivery.
