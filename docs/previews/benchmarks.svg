@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="500" height="350" viewBox="0 0 500 350">
+  <rect width="500" height="350" fill="#eaf1fa"/>
+  <g font-family="system-ui,sans-serif" font-weight="600" font-size="18" fill="#182b46">
+    <text x="36" y="48" font-size="22">Speedup vs. TOPPRA Python</text>
+    <text x="36" y="77" font-weight="400" fill="#506780">Constant acceleration · 321 grid points</text>
+    <text x="36" y="122">vegam</text>
+    <text x="36" y="180">TOPPRA C++ (patched)</text>
+    <text x="36" y="238">TOPPRA C++</text>
+    <text x="36" y="296">TOPPRA Python</text>
+    <g text-anchor="end">
+      <text x="464" y="122">14.57×</text>
+      <text x="464" y="180">9.72×</text>
+      <text x="464" y="238">6.74×</text>
+      <text x="464" y="296">1×</text>
+    </g>
+  </g>
+  <path d="M36 140h428M36 198h428M36 256h428M36 314h428" stroke-width="14" stroke="#d9e3f0"/>
+  <rect x="36" y="133" width="428" height="14" fill="#226ce1"/>
+  <rect x="36" y="191" width="285.45" height="14" fill="#008b82"/>
+  <rect x="36" y="249" width="198.13" height="14" fill="#8852db"/>
+  <rect x="36" y="307" width="29.38" height="14" fill="#de6324"/>
+</svg>

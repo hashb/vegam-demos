@@ -1,0 +1,21 @@
+cmake_minimum_required(VERSION 3.18)
+project(ur5e_benchmark LANGUAGES CXX)
+
+set(TOPPRA_SOURCE_DIR "" CACHE PATH "TOPPRA checkout with the trajectory bindings")
+if(NOT EXISTS "${TOPPRA_SOURCE_DIR}/cpp/bindings/paths.cpp")
+  message(FATAL_ERROR "Set TOPPRA_SOURCE_DIR to the root of the TOPPRA checkout")
+endif()
+
+set(CMAKE_CXX_STANDARD 17)
+set(BUILD_SHARED_LIBS OFF)
+set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
+set(PYTHON_BINDINGS ON CACHE BOOL "" FORCE)
+find_package(Python COMPONENTS Interpreter Development REQUIRED)
+find_package(pybind11 CONFIG REQUIRED)
+set(PYTHON_VERSION "${Python_VERSION_MAJOR}.${Python_VERSION_MINOR}" CACHE STRING "" FORCE)
+add_subdirectory("${TOPPRA_SOURCE_DIR}/cpp" toppra EXCLUDE_FROM_ALL)
+# Isolate the two builds instead of writing into the Python source trees.
+set_target_properties(toppra_int PROPERTIES LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+pybind11_add_module(ur5e_constraints constraints.cpp)
+target_link_libraries(ur5e_constraints PRIVATE toppra)
+add_dependencies(ur5e_constraints toppra_int)

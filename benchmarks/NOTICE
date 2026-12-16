@@ -1,0 +1,6 @@
+vegam benchmarks
+Copyright 2026 Chenna Kautilya
+
+The original C++ and Python benchmark programs were moved from
+https://github.com/hashb/vegam-topp3-dev at 72ccf66.
+The standalone studies now share timing, sampling, reporting and plotting code.

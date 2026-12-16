@@ -5,8 +5,16 @@ jerk-limited time-optimal path parametrization library, compiled to
 WebAssembly. **[Open the demos](https://hashb.github.io/vegam-demos/)**
 (GitHub Pages, served from `main`).
 
-Everything runs client-side, with planning in WebAssembly and three.js for
+The demos run client-side, with planning in WebAssembly and three.js for
 the scenes. The site is plain ES modules with no build step.
+
+[Open the interactive benchmarks](https://hashb.github.io/vegam-demos/benchmarks/)
+to replay a UR5e transfer, inspect joint jerk and explore timing by grid size.
+The [UR5e benchmark](benchmarks/ur5e/) compares vegam, TOPPRA Python and
+two TOPPRA C++ builds from path construction through 2 ms position sampling.
+Run [`make bench`](benchmarks/#reproduce) to measure all six workloads locally
+with vegam source access, or `make bench-plots` to redraw all seven plots from
+the published CSVs with just Make and [uv](https://docs.astral.sh/uv/).
 
 ## Demos
 
@@ -290,6 +298,7 @@ python3 -m http.server                     # then open http://localhost:8000/
 
 ## Credits and licenses
 
+- The [benchmark suite](benchmarks/) uses the [Apache 2.0 license](benchmarks/LICENSE).
 - Windshield from the National Crash Analysis Center at George Washington
   University via [NHTSA](https://www.nhtsa.gov/crash-simulation-vehicle-models).
   Gearbox built with [bd_warehouse](https://github.com/gumyr/bd_warehouse)
