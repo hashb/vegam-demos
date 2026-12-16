@@ -54,10 +54,14 @@ limits are fixed at π rad/s, 15 rad/s² and 200 rad/s³ throughout the move,
 without the reduced approach and departure limits of the grid-based runs.
 The jerk plot shows the sampled, piecewise constant values as steps.
 
-The jerk comparison re-solves the [seven waypoints](web/bookshelf-tall-8.json)
-from the UR5 scene study (`bookshelf_tall`, zero-based input 8, after VAMP
+The jerk comparison re-solves the [17 waypoints](web/bookshelf-small-16.json)
+from the UR5 scene study (`bookshelf_small`, zero-based input 16, after VAMP
 simplification and densification). Both solvers use the scene study's limits,
-grid and 4,001 diagnostic samples. Run `node tests/benchmarks-smoke.mjs` from
+grid and 4,001 diagnostic samples. The largest TOPPRA acceleration step is
+computed separately at the interior grid boundaries. The path is a C² spline,
+so only the path acceleration changes abruptly. Multiplying that change by
+the path tangent gives the joint acceleration step, independent of the jerk
+plot's sampling rate. Run `node tests/benchmarks-smoke.mjs` from
 the repository root to check the replays against the recorded results.
 
 Start with the **[UR5e comparison](ur5e/)** for matched cubic and constant-acceleration
@@ -76,6 +80,8 @@ results from the same Apple M4 Max.
 ## Reading the reports
 
 Each trial measures wall time in **milliseconds**. Motion duration is in **seconds**.
+The [UR5e comparison](ur5e/#what-is-timed) separates path-speed solving and
+trajectory construction. The five standalone studies use the three phases below.
 
 | Phase | Included work |
 |---|---|

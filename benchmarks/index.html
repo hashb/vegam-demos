@@ -46,7 +46,7 @@
         </select></label>
         <label class="grid-picker">Grid points <input type="range" min="0" max="6" value="3" id="grid"><output for="grid">321</output></label>
         <label class="grid-picker" hidden>Waypoints <input type="range" min="0" max="4" value="2" id="waypoints"><output for="waypoints">11</output></label>
-        <div class="metric">Solve time<strong id="solve">—</strong></div>
+        <div class="metric">Solve time (browser)<strong id="solve">—</strong></div>
         <div class="metric">Duration<strong id="duration">—</strong></div>
       </div>
       <div class="replay">
@@ -77,19 +77,19 @@
         <select id="rate" aria-label="Playback speed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
       </div>
     </section>
-    <p class="note" id="liveNote">Solve time is measured on this device. Traces sample the move every 2 ms.</p>
+    <p class="note">Solve time measures one WebAssembly run in your browser and varies by device. The engine comparison below uses recorded native timings. <span id="liveNote"></span></p>
 
     <section id="jerk">
       <h2>What happens to jerk?</h2>
       <p class="lead" id="finding">Jerk measures how quickly acceleration changes. TOPPRA3 limits it explicitly.</p>
       <div class="panel padded">
         <div class="row wrap">
-          <h3>Wrist 2 jerk <small>UR5 · Tall bookshelf · Move 9</small></h3>
+          <h3>Wrist 2 jerk <small>UR5 · Small bookshelf · Move 17</small></h3>
           <label>Scale<select id="zoom"><option value="full">Full range</option><option value="limit">Near the limit</option></select></label>
         </div>
         <div class="legend" id="peaks"></div>
         <div id="jerkPlot" class="plot" role="img" aria-label="Jerk of the fifth joint over time for TOPPRA and TOPPRA3 against the 200 radians per second cubed limit"></div>
-        <p class="note">Each trajectory has 4,001 samples. TOPPRA jerk uses finite differences across acceleration jumps, so its peaks depend on the sampling interval. TOPPRA3 reports jerk directly.</p>
+        <p class="note">The plot uses 4,001 samples per move. TOPPRA jerk is estimated from changes in acceleration. Finer sampling makes the spikes at acceleration steps taller. TOPPRA3 reports jerk directly.</p>
       </div>
       <p class="note" id="sceneSummary"></p>
     </section>
@@ -110,11 +110,11 @@
           </div>
           <div class="padded">
             <h3>Time by phase</h3>
-            <div class="legend phases"><span>Preprocessing</span><span>Solving</span><span>Sampling</span></div>
+            <div class="legend phases" id="phases"></div>
             <div id="stacks"></div>
           </div>
         </div>
-        <p class="foot">Each stack shows the share of time spent in each phase. Phase medians are independent and may differ in sum from the total.</p>
+        <p class="foot"><span id="phaseNote"></span> Bars show the share of time in each phase. Phase medians can sum to a different value than the median total.</p>
       </div>
     </section>
     <section id="tradeoff">

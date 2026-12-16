@@ -14,7 +14,12 @@ STYLES = {
     "toppra_cpp_optimized": ("TOPPRA C++ (patched)", "#1463b0", "D"),
 }
 TITLES = {"cubic": "Cubic spline", "constant": "Constant acceleration"}
-PHASES = ("preprocessing_ms", "solving_ms", "postprocessing_ms")
+PHASES = {
+    "preprocessing_ms": "Preprocessing",
+    "parametrization_ms": "Solving",
+    "construction_ms": "Construction",
+    "postprocessing_ms": "Sampling",
+}
 INK = "#152c40"
 SUBTLE = "#4a6176"
 
@@ -34,7 +39,10 @@ def aggregate(rows, per_path):
     results = []
     for (output, case, engine, points), group in sorted(groups.items()):
         result = dict(output=output, case=case, engine=engine, grid_points=points, trials=len(group))
-        for metric in ("samples", "duration_s", "compute_ms", *PHASES, "parametrization_ms", "construction_ms"):
+        for metric in (
+            "samples", "duration_s", "compute_ms", "preprocessing_ms", "solving_ms",
+            "postprocessing_ms", "parametrization_ms", "construction_ms",
+        ):
             p10, median, p90 = np.percentile([float(r[metric]) for r in group], [10, 50, 90])
             result[metric] = round(float(median), 10)
             if metric.endswith("_ms"):
@@ -58,12 +66,12 @@ def chart(output, pooled, by_path, target):
         color=SUBTLE,
     )
     layout = fig.add_gridspec(
-        2, 6, left=0.075, right=0.969, top=0.78, bottom=0.119, hspace=0.62, wspace=0.95, height_ratios=[1.28, 1]
+        2, 12, left=0.075, right=0.969, top=0.78, bottom=0.119, hspace=0.62, wspace=2.0, height_ratios=[1.28, 1]
     )
     points = sorted({r["grid_points"] for r in pooled})
-    total = fig.add_subplot(layout[0, :4])
-    motion = fig.add_subplot(layout[0, 4:])
-    phases = [fig.add_subplot(layout[1, 2 * i : 2 * i + 2]) for i in range(3)]
+    total = fig.add_subplot(layout[0, :8])
+    motion = fig.add_subplot(layout[0, 8:])
+    phases = [fig.add_subplot(layout[1, 3 * i : 3 * i + 3]) for i in range(len(PHASES))]
 
     def style(axis, title, timing=True):
         axis.set_title(title, loc="left", pad=13, fontsize=14, color=INK, weight="bold")
@@ -121,7 +129,7 @@ def chart(output, pooled, by_path, target):
 
     draw_timing(total, "Total compute time (ms)", "compute_ms")
     for axis, phase in zip(phases, PHASES, strict=True):
-        draw_timing(axis, phase.removesuffix("_ms").capitalize() + " (ms)", phase)
+        draw_timing(axis, PHASES[phase] + " (ms)", phase)
     fig.legend(
         *total.get_legend_handles_labels(),
         loc="upper left",
@@ -156,7 +164,7 @@ def chart(output, pooled, by_path, target):
         0.075,
         0.026,
         "Lines show medians. Shading spans the 10th to 90th percentiles across paths and repeats. "
-        "Solving includes construction. Postprocessing samples positions only.",
+        "Solving finds path speeds. Construction builds the trajectory.",
         fontsize=10.5,
         color=SUBTLE,
     )

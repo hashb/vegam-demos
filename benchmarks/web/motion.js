@@ -44,6 +44,24 @@ function differentiate({t, qdd, qddd}) {
   }
 }
 
+// For a C² spline, q''(s) * sd² is continuous. The entire joint acceleration
+// jump at a grid boundary is q'(s) times the change in path acceleration.
+function largestStep(path, trajectory, grid) {
+  const times = grid.map(s => trajectory.timeAtPathPosition(s));
+  const {sd} = trajectory.evalAt(times);
+  const tangent = path.eval(grid, 1);
+  const acceleration = grid.slice(1).map((s, i) =>
+    (sd[i+1] ** 2 - sd[i] ** 2) / (2 * (s - grid[i])));
+  let largest = {magnitude: 0};
+  for (let i = 1; i < acceleration.length; i++) {
+    for (let joint = 0; joint < 6; joint++) {
+      const magnitude = Math.abs(tangent[i*6+joint] * (acceleration[i] - acceleration[i-1]));
+      if (magnitude > largest.magnitude) largest = {magnitude, joint, time: times[i]};
+    }
+  }
+  return largest;
+}
+
 function solve(vegam, path, gridpoints, jerk, acceleration, scale, scene = false) {
   const limits = new vegam.Constraints();
   let result;
@@ -55,6 +73,7 @@ function solve(vegam, path, gridpoints, jerk, acceleration, scale, scene = false
     if (!result.ok) throw new Error(result.message || result.status);
     const {trajectory, duration, computeTime} = result;
     const samples = scene ? trajectory.evalAt(uniform(4001).map(t => t * duration)) : trajectory.sample(0.002);
+    if (scene && !jerk) samples.step = largestStep(path, trajectory, gridpoints);
     if (!jerk) differentiate(samples);
     return {...samples, duration, ms: computeTime * 1000};
   } finally {
@@ -92,7 +111,7 @@ export function waypointReplay(vegam, move, count) {
   }
 }
 
-// MotionBenchMaker UR5 bookshelf_tall input 8. Use chord-length knots,
+// MotionBenchMaker UR5 bookshelf_small input 16. Use chord-length knots,
 // clamped ends and 20 intervals per segment for both solvers.
 export function bookshelf(vegam, points, jerk) {
   const distance = [0];

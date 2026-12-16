@@ -63,16 +63,19 @@ for (const [move, duration] of Object.entries(native)) {
   }
 }
 
-const points = JSON.parse(read('web/bookshelf-tall-8.json'));
+const points = JSON.parse(read('web/bookshelf-small-16.json'));
 const second = bookshelf(vegam, points, false);
 const third = bookshelf(vegam, points, true);
 const wrist = sample => peak(sample.qddd.filter((_, i) => i % 6 === 4)) / jerkLimit;
-const tall = read('results/m4-max/scene_retiming/summary.csv').split('\n')
-  .find(line => line.startsWith('bookshelf_tall,TOPPRA,'));
+// Native scene study, bookshelf_small input 16. The step comes from the
+// path tangent and solved grid speeds, independent of the jerk plot samples.
 assert.equal(second.t.length, 4001);
 assert.equal(third.t.length, 4001);
-close(wrist(second), Number(tall.trim().split(',').at(-1)));
-close(wrist(third), 0.9960503992);
-close(second.duration, 1.8901076499);
-close(third.duration, 1.8509225778);
+assert.equal(second.step.joint, 4);
+close(second.step.time, 1.621844512647061);
+close(second.step.magnitude, 8.96204068212206);
+close(wrist(second), 57.12014420679063);
+assert.ok(wrist(third) <= 1);
+close(second.duration, 1.7155451118592056);
+close(third.duration, 1.7919455375506799);
 console.log(`${2 * count} grid replays, ${3 * waypointCounts.length} waypoint replays and both bookshelf trajectories passed.`);

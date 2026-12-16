@@ -1,7 +1,7 @@
 :root {
   --blue:#226ce1; --purple:#8852db; --orange:#de6324; --teal:#008b82;
   --green:#137755; --floor:#e2eaf4; --sky:#f5f9ff;
-  --pre:#9ec6ff; --solve:#3376d9; --post:#24bca2;
+  --pre:#9ec6ff; --solve:#3376d9; --construct:#a374e8; --post:#24bca2;
 }
 :root[data-theme=dark] {
   --blue:#69a8ff; --purple:#ba97ff; --orange:#ff9054; --teal:#46cbb8;
@@ -100,15 +100,13 @@ input[type=range]::-moz-range-progress, input[type=range]::-moz-range-thumb { ba
 .pair { grid-template-columns:1fr 1fr }
 .pair > div + div { border-left:1px solid var(--line) }
 .pair .note,.phases { margin:8px 0 24px }
-.phases span:nth-child(1) { --color:var(--pre) }
-.phases span:nth-child(2) { --color:var(--solve) }
-.phases span:nth-child(3) { --color:var(--post) }
+.phases { column-gap:14px }
 .bar { margin-top:20px; font-size:14px }
 .bar a, #engines a, #inspection a { text-decoration:underline; text-underline-offset:3px }
 .track { display:flex; margin-top:7px; background:var(--soft); border-radius:4px; height:14px; overflow:hidden }
 .track i { background:var(--color); min-width:1px }
 #bars .bar:first-child strong { color:var(--vegam) }
-.parts { display:flex; gap:12px; margin-top:4px; color:var(--muted); font-size:12px }
+.parts { display:flex; flex-wrap:wrap; gap:4px 12px; margin-top:4px; color:var(--muted); font-size:12px }
 .parts span::before { content:""; display:inline-block; margin-right:4px; width:7px; height:7px; background:var(--color); border-radius:2px }
 #scatter circle { cursor:pointer; outline:none }
 #scatter circle:hover, #scatter circle:focus-visible { stroke:var(--text); stroke-width:2 }
@@ -197,7 +195,8 @@ footer a:first-child { margin-right:auto }
   .row small { display:block; margin:6px 0 0 }
   .signals,.padded,.toolbar { padding:14px }
   .bar { font-size:13px }
-  .parts { margin-top:3px; gap:15px }
+  .parts { margin-top:3px; column-gap:8px }
+  #stacks .parts span { white-space:nowrap }
   #stacks .row { display:block }
   .phases { gap:8px }
   .badge,#reset { top:12px }

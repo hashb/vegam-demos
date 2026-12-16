@@ -13,7 +13,8 @@ function engineLabel([name, , url]) {
 
 const phases = [
   ['Preprocessing', 'preprocessing_ms', 'pre'],
-  ['Solving', 'solving_ms', 'solve'],
+  ['Solving', 'parametrization_ms', 'solve'],
+  ['Construction', 'construction_ms', 'construct'],
   ['Sampling', 'postprocessing_ms', 'post'],
 ];
 const $ = id => document.getElementById(id);
@@ -84,10 +85,10 @@ export function traces(samples, joint) {
 export function jerkComparison(a, b) {
   const series = [a, b].map(sample => jointValues(sample.qddd, 4).map(v => v / jerkLimit));
   const [first, second] = series.map(peak);
-  $('finding').innerHTML = `Jerk measures how quickly acceleration changes. On one bookshelf move, TOPPRA reached <strong>${first.toFixed(1)}× the jerk limit</strong>.
-    TOPPRA3 kept the same joint below the limit and finished ${Math.round(1000 * (a.duration - b.duration))} ms sooner.`;
-  $('peaks').innerHTML = `<span style="--color:var(--orange)">TOPPRA <b>${first.toFixed(1)}×</b></span>
-    <span style="--color:var(--blue)">TOPPRA3 <b>${second.toFixed(3)}×</b></span><span>Limit ±${jerkLimit} rad/s³</span>`;
+  $('finding').innerHTML = `TOPPRA’s largest acceleration step was <strong>${a.step.magnitude.toFixed(2)} rad/s²</strong> on Wrist 2 at ${a.step.time.toFixed(3)} s.
+    TOPPRA3 kept jerk within ±${jerkLimit} rad/s³ and took ${Math.round(1000 * (b.duration - a.duration))} ms longer on this move.`;
+  $('peaks').innerHTML = `<span style="--color:var(--orange)">TOPPRA estimated peak <b>${first.toFixed(1)}×</b></span>
+    <span style="--color:var(--blue)">TOPPRA3 peak <b>${second.toFixed(3)}×</b></span><span>Limit ±${jerkLimit} rad/s³</span>`;
   const plot = $('jerkPlot');
   plot.innerHTML = '<svg></svg>';
   const svg = plot.firstChild;
@@ -149,6 +150,11 @@ function bars(rows) {
       <div class="track" title="${ratio === 1 ? name : text + ' than baseline TOPPRA Python'}"><i style="width:${100*best/row.compute_ms}%"></i></div>
       <div class="parts">10th–90th percentile · ${row.compute_p10_ms.toFixed(3)}–${row.compute_p90_ms.toFixed(3)} ms</div></div>`;
   }).join('');
+  $('phases').innerHTML = phases.map(([label, , color]) =>
+    `<span style="--color:var(--${color})">${label}</span>`).join('');
+  const stock = rows.find(r => r.engine === 'toppra_cpp');
+  const construction = stock.output === 'cubic' ? 'fit the cubic spline' : 'construct the constant-acceleration trajectory';
+  $('phaseNote').textContent = `At ${stock.grid_points} points, stock TOPPRA C++ took ${stock.parametrization_ms.toFixed(3)} ms to solve for path speeds and ${stock.construction_ms.toFixed(3)} ms to ${construction}.`;
   $('stacks').innerHTML = rows.map(row => {
     const total = phases.reduce((sum, [, key]) => sum + row[key], 0);
     const pieces = phases.map(([label, key, color]) => {

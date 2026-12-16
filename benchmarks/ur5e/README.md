@@ -13,12 +13,12 @@ At **321 grid points**, each row summarizes 60 trials. Compute times are in mill
 Trajectory duration was 1.44633 s for Short, 1.77908 s for Reach and 1.95183 s
 for Cross across all four libraries.
 
-| Library | Preprocessing (ms) | Solving (ms) | Postprocessing (ms) | Total (ms) | Duration (s) |
-|---|---:|---:|---:|---:|---:|
-| vegam | 0.085 | 0.187 | 0.013 | **0.283** | 1.779 |
-| TOPPRA Python | 0.394 | 2.359 | 0.021 | 2.791 | 1.779 |
-| TOPPRA C++ | 0.187 | 20.198 | 0.097 | 20.488 | 1.779 |
-| [TOPPRA C++ (patched)](https://github.com/hashb/toppra/pull/5) | 0.090 | 0.249 | 0.043 | 0.385 | 1.779 |
+| Library | Preprocessing (ms) | Solving (ms) | Construction (ms) | Sampling (ms) | Total (ms) | Duration (s) |
+|---|---:|---:|---:|---:|---:|---:|
+| vegam | 0.085 | 0.173 | 0.013 | 0.013 | **0.283** | 1.779 |
+| TOPPRA Python | 0.394 | 2.119 | 0.233 | 0.021 | 2.791 | 1.779 |
+| TOPPRA C++ | 0.187 | 0.217 | 19.978 | 0.097 | 20.488 | 1.779 |
+| [TOPPRA C++ (patched)](https://github.com/hashb/toppra/pull/5) | 0.090 | 0.212 | 0.038 | 0.043 | 0.385 | 1.779 |
 
 The largest difference comes from constructing the cubic. At 801 grid points,
 the baseline and patched C++ builds took 0.536 ms and 0.533 ms to compute
@@ -31,12 +31,12 @@ method for evaluation.
 
 ![Constant acceleration compute time, motion duration and phase timings](results/m4-max/constant.png)
 
-| Library at 321 points | Preprocessing (ms) | Solving (ms) | Postprocessing (ms) | Total (ms) | Duration (s) |
-|---|---:|---:|---:|---:|---:|
-| vegam | 0.052 | 0.156 | 0.012 | **0.222** | 1.779 |
-| TOPPRA Python | 0.321 | 2.377 | 0.547 | 3.230 | 1.779 |
-| TOPPRA C++ | 0.175 | 0.219 | 0.085 | 0.479 | 1.779 |
-| [TOPPRA C++ (patched)](https://github.com/hashb/toppra/pull/5) | 0.072 | 0.216 | 0.045 | 0.332 | 1.779 |
+| Library at 321 points | Preprocessing (ms) | Solving (ms) | Construction (ms) | Sampling (ms) | Total (ms) | Duration (s) |
+|---|---:|---:|---:|---:|---:|---:|
+| vegam | 0.052 | 0.154 | 0.002 | 0.012 | **0.222** | 1.779 |
+| TOPPRA Python | 0.321 | 2.220 | 0.158 | 0.547 | 3.230 | 1.779 |
+| TOPPRA C++ | 0.175 | 0.216 | 0.003 | 0.085 | 0.479 | 1.779 |
+| [TOPPRA C++ (patched)](https://github.com/hashb/toppra/pull/5) | 0.072 | 0.213 | 0.002 | 0.045 | 0.332 | 1.779 |
 
 ## Reading the results
 
@@ -65,10 +65,12 @@ through Python, including both C++ bindings.
 | Phase | Included work |
 |---|---|
 | Preprocessing | Create the grid, fit the natural cubic input path, evaluate derivatives, form the scaled joint constraints and initialize the solver. |
-| Solving | Compute the rest-to-rest speed profile and construct the requested trajectory. The CSV splits this into `parametrization_ms` and `construction_ms`. |
-| Postprocessing | Create one time array and evaluate **positions only** in one batch every 2 ms from zero. Include the exact endpoint once, even when the last interval is shorter. |
+| Solving | Compute the rest-to-rest speed profile (`parametrization_ms`). |
+| Construction | Fit the cubic spline or construct the constant-acceleration trajectory (`construction_ms`). |
+| Sampling | Create one time array and evaluate **positions only** in one batch every 2 ms from zero. Include the exact endpoint once, even when the last interval is shorter. |
 
-`compute_ms` spans all three phases. `duration_s` is the time the robot would
+The CSV also retains `solving_ms` for the combined solve and construction time.
+`compute_ms` spans all four phases. `duration_s` is the time the robot would
 take to execute the move. Solver setup deferred by a library until its solve
 call counts toward solving. Compare totals when that distinction matters.
 

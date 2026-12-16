@@ -107,7 +107,7 @@ function run() {
   try {
     if (waypoint) {
       $('liveNote').textContent = 'Experimental · Waypoint Solver chooses the path between ' + count +
-        ' poses with fixed joint limits of π rad/s, 15 rad/s² and 200 rad/s³. Vertical guides mark arrivals. Solve time is measured on this device.';
+        ' poses with fixed joint limits of π rad/s, 15 rad/s² and 200 rad/s³. Vertical guides mark arrivals.';
       worker = new Worker(new URL('./waypoint-worker.js', import.meta.url), {type: 'module'});
       worker.onmessage = ({data}) => {
         worker.terminate();
@@ -120,9 +120,9 @@ function run() {
       return;
     }
     const jerk = $('solver').value === 'TOPPRA3';
-    $('liveNote').textContent = 'Solve time is measured on this device. ' + (jerk ?
+    $('liveNote').textContent = jerk ?
       'TOPPRA3 limits jerk to ±200 rad/s³. Traces sample the trajectory every 2 ms.' :
-      'TOPPRA leaves jerk unconstrained. Jerk is estimated from changes in acceleration at 2 ms intervals.');
+      'TOPPRA leaves jerk unconstrained. Jerk is estimated from changes in acceleration at 2 ms intervals.';
     showReplay(replay(solver, move, grids[$('grid').value], jerk));
   } catch (error) {
     failed(error.message);
@@ -157,8 +157,7 @@ summary('ur5e/results/m4-max/scaling.csv').then(rows => {
 summary('results/m4-max/scene_retiming/summary.csv').then(rows => {
   const second = rows.filter(r => r.method === 'TOPPRA');
   const medians = second.map(r => r.j_ratio);
-  const worst = Math.max(...second.map(r => r.worst_j_ratio));
-  $('sceneSummary').textContent = `Across seven UR5 scene families, median TOPPRA peaks ranged from ${Math.min(...medians).toFixed(1)}× to ${Math.max(...medians).toFixed(1)}× the limit. The highest sampled peak was ${worst.toFixed(1)}×.`;
+  $('sceneSummary').textContent = `At this sampling density, TOPPRA’s median peak jerk ranged from ${Math.min(...medians).toFixed(1)}× to ${Math.max(...medians).toFixed(1)}× the limit across seven UR5 scene families.`;
 }).catch(error => { $('sceneSummary').textContent = error.message; });
 
 import('./scene.js').then(module => module.createView($('arm'))).then(scene => {
@@ -178,7 +177,7 @@ import('./scene.js').then(module => module.createView($('arm'))).then(scene => {
 try {
   solver = await createVegam();
   run();
-  const points = await fetch('web/bookshelf-tall-8.json').then(r => r.json());
+  const points = await fetch('web/bookshelf-small-16.json').then(r => r.json());
   jerkComparison(bookshelf(solver, points, false), bookshelf(solver, points, true));
 } catch (error) {
   if (!solver) $('status').textContent = 'WebAssembly unavailable';
