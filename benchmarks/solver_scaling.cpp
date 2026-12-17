@@ -24,9 +24,9 @@ void run(const Vectors& points, int intervals, int seed, int rep, const char* me
     solver.setLimitEnforcement(options);
   }
   timer.ready = bench::Clock::now();
-  if (solver.computePathParametrization() != ReturnCode::OK)
+  if (solver.computePathParameterization() != ReturnCode::OK)
     throw std::runtime_error("Solver failed");
-  auto trajectory = solver.makeParametrizer();
+  auto trajectory = solver.makeParameterizer();
   timer.sample(*trajectory, 6);
   if (rep >= 0) {
     auto times = trajectory->cycleTimes(0.002);

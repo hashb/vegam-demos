@@ -28,8 +28,8 @@ function position(tr, t, joint) {
 for (const [name, settings] of [['blended', {}], ['rest-to-rest', { blend: false }],
   ['stop at release', { flyBy: false }], ['RRT-Connect', { transfer: 'rrtc' }], ['home', {}]]) {
   const geom = planner.buildCycle(name === 'home' ? { ...req, next: null } : req, settings);
-  const v = planner.timeParametrize(geom, settings);
-  const b = planner.timeParametrize(geom, { ...settings, mode: 'toppra' });
+  const v = planner.timeParameterize(geom, settings);
+  const b = planner.timeParameterize(geom, { ...settings, mode: 'toppra' });
   for (const r of [v, b]) {
     assert.ok(r.tRelease > 0 && r.tRelease < r.duration);
     assert.equal(r.collisions, 0);
@@ -59,8 +59,8 @@ for (const [name, settings] of [['blended', {}], ['rest-to-rest', { blend: false
   assert.ok(bm.peak > vm.peak);
   if (name === 'blended') {
     const tighter = { carryTcpJerk: { on: true, limit: 15 }, carryJerkScale: 0.25 };
-    assert.ok(measure(planner.timeParametrize(geom, tighter)).peak < 15.1);
-    const baseline = planner.timeParametrize(geom, { ...tighter, mode: 'toppra' });
+    assert.ok(measure(planner.timeParameterize(geom, tighter)).peak < 15.1);
+    const baseline = planner.timeParameterize(geom, { ...tighter, mode: 'toppra' });
     assert.equal(b.duration, baseline.duration, 'vegam jerk controls must not change TOPPRA');
     assert.deepEqual(b.qdd, baseline.qdd);
   }
@@ -70,4 +70,4 @@ const tilted = planner.solveIk(grasp, [-0.2, 0, -0.98], HOME, { requireValid: fa
 assert.throws(() => planner.buildCycle({ ...req, qStart: tilted }, {}), /vertical grasp/);
 const free = planner.buildCycle({ ...req, qStart: tilted }, { topDown: false });
 assert.ok(tcpPose(free.waypoints.at(-1))[10] > -0.99);
-assert.equal(planner.timeParametrize(free, { topDown: false }).collisions, 0);
+assert.equal(planner.timeParameterize(free, { topDown: false }).collisions, 0);

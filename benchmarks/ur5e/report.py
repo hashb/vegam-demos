@@ -16,7 +16,7 @@ STYLES = {
 TITLES = {"cubic": "Cubic spline", "constant": "Constant acceleration"}
 PHASES = {
     "preprocessing_ms": "Preprocessing",
-    "parametrization_ms": "Solving",
+    "parameterization_ms": "Solving",
     "construction_ms": "Construction",
     "postprocessing_ms": "Sampling",
 }
@@ -41,7 +41,7 @@ def aggregate(rows, per_path):
         result = dict(output=output, case=case, engine=engine, grid_points=points, trials=len(group))
         for metric in (
             "samples", "duration_s", "compute_ms", "preprocessing_ms", "solving_ms",
-            "postprocessing_ms", "parametrization_ms", "construction_ms",
+            "postprocessing_ms", "parameterization_ms", "construction_ms",
         ):
             p10, median, p90 = np.percentile([float(r[metric]) for r in group], [10, 50, 90])
             result[metric] = round(float(median), 10)

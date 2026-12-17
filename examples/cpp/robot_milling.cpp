@@ -89,7 +89,7 @@ int main() {
     options.algorithm = vegam::PlanOptions::Algorithm::TOPPRA;
     options.cycle_time = cycle;
     const vegam::PlanResult result = planOrThrow(path, limits, options);
-    const vegam::Parametrizer& trajectory = *result.trajectory;
+    const vegam::Parameterizer& trajectory = *result.trajectory;
 
     double cutting = 0;
     for (std::size_t i = 0; i < engagementS.size(); i += 4)

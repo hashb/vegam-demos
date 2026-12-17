@@ -42,7 +42,7 @@ struct Peaks {
   double torque = 0, acceleration = 0;  // largest torque ratio and TCP acceleration
 };
 
-Peaks peaks(const vegam::Parametrizer& trajectory, const RobotModel& model, const ToolPoint& tcp) {
+Peaks peaks(const vegam::Parameterizer& trajectory, const RobotModel& model, const ToolPoint& tcp) {
   const Samples s = sample(trajectory, tick);
   Peaks p;
   for (std::size_t i = 0; i < s.size(); ++i) {

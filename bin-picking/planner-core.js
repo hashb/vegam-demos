@@ -1,5 +1,5 @@
 // Motion planning of one pick-and-place cycle: geometry (IK, VAMP), then time
-// parametrization (vegam TOPPRA3 or TOPPRA). Runs in a worker and in
+// parameterization (vegam TOPPRA3 or TOPPRA). Runs in a worker and in
 // Node.js for tests.
 //
 // A cycle starts at rest with the suction cup on an item, and ends at rest on
@@ -294,7 +294,7 @@ export function createPlanner({ vegam, vamp, limits }) {
   }
 
   // ---------------------------------------------------------------------------
-  // Time parametrization.
+  // Time parameterization.
 
   function limitArrays(s) {
     const k = s.speed;
@@ -379,7 +379,7 @@ export function createPlanner({ vegam, vamp, limits }) {
     return { traj: r.trajectory, sPos, computeTime: r.computeTime, releaseZone };
   }
 
-  function timeParametrize(geom, settings, dt = 0.004) {
+  function timeParameterize(geom, settings, dt = 0.004) {
     const s = { ...DEFAULT_SETTINGS, ...settings };
     const lim = limitArrays(s);
     const t0 = performance.now();
@@ -461,5 +461,5 @@ export function createPlanner({ vegam, vamp, limits }) {
     return res;
   }
 
-  return { buildCycle, timeParametrize, solveIk, valid, chain };
+  return { buildCycle, timeParameterize, solveIk, valid, chain };
 }

@@ -54,7 +54,7 @@ struct Result {
 
 // Peak torque (dynamics plus the drilling wrench while engaged) and the
 // fastest feed along the drill axis while the bit is in the panel.
-void measure(const vegam::Parametrizer& trajectory, const RobotModel& drill, const ScalarLimitFn& engagement,
+void measure(const vegam::Parameterizer& trajectory, const RobotModel& drill, const ScalarLimitFn& engagement,
              Result& out) {
   const ToolPoint tip(drill);
   const Samples smp = sample(trajectory, 2 * tick);

@@ -18,7 +18,7 @@ def line_positions(waypoints):
 
 
 def lines(waypoints):
-    """The piecewise linear path through the waypoints, parametrized by
+    """The piecewise linear path through the waypoints, parameterized by
     the length along the lines (as BlendedPath)."""
     import vegam as ta
 

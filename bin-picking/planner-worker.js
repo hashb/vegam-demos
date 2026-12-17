@@ -1,4 +1,4 @@
-// Build the path once, then run both time parametrizations on it.
+// Build the path once, then run both time parameterizations on it.
 import createVegam from '../wasm/vegam/vegam.js';
 import createVamp from '../wasm/vamp/ur5_wasm.js';
 import { createPlanner } from './planner-core.js';
@@ -19,7 +19,7 @@ self.onmessage = async ({ data }) => {
     const geom = data.geom ?? planner.buildCycle(data.req, settings);
     const profiles = {}, transfer = [];
     for (const mode of MODES) {
-      const traj = planner.timeParametrize(geom, { ...settings, mode }, SAMPLE_DT);
+      const traj = planner.timeParameterize(geom, { ...settings, mode }, SAMPLE_DT);
       profiles[mode] = traj;
       for (const a of Object.values(traj)) if (ArrayBuffer.isView(a)) transfer.push(a.buffer);
     }

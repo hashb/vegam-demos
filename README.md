@@ -1,7 +1,7 @@
 # vegam demos
 
 Browser demos of [vegam](https://github.com/hashb/vegam-topp3-dev), a fast,
-jerk-limited time-optimal path parametrization library, compiled to
+jerk-limited time-optimal path parameterization library, compiled to
 WebAssembly. **[Open the demos](https://hashb.github.io/vegam-demos/)**
 (GitHub Pages, served from `main`).
 

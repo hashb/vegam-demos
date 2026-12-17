@@ -67,7 +67,7 @@ int main() {
     vegam::PlanOptions options;
     options.algorithm = jerkLimited ? vegam::PlanOptions::Algorithm::TOPPRA3 : vegam::PlanOptions::Algorithm::TOPPRA;
     const vegam::PlanResult result = planOrThrow(path, limits, options);
-    const vegam::Parametrizer& trajectory = *result.trajectory;
+    const vegam::Parameterizer& trajectory = *result.trajectory;
 
     // Peak TCP acceleration and jerk while carrying, on 4 ms samples.
     const Samples s = sample(trajectory, 0.004);

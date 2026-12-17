@@ -17,7 +17,7 @@ struct Timer {
   Clock::time_point start = Clock::now(), ready, solved, end;
   int samples = 0;
 
-  void sample(const vegam::Parametrizer& trajectory, int dof) {
+  void sample(const vegam::Parameterizer& trajectory, int dof) {
     solved = Clock::now();
     auto times = trajectory.cycleTimes(0.002);
     vegam::Matrix positions(dof, times.size());

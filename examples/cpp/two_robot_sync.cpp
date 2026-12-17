@@ -47,7 +47,7 @@ Constraints coupledLimits() {
 struct Plan {
   Vector waypointPositions;  // path position of each waypoint
   vegam::PlanResult result;
-  const vegam::Parametrizer& trajectory() const { return *result.trajectory; }
+  const vegam::Parameterizer& trajectory() const { return *result.trajectory; }
   double duration() const { return result.trajectory->duration(); }
   // Time at which the arm reaches waypoint `i`.
   double timeAt(std::size_t i) const {
@@ -75,7 +75,7 @@ std::pair<Plan, Plan> planTogether(const Vectors& a, const Vectors& b, double bl
 // Joint positions of an arm at time t (held at the end once done): the joints
 // [first, first + 6) of a trajectory.
 using Motion = std::function<Vector(double)>;
-Motion arm(const vegam::Parametrizer& trajectory, Eigen::Index first = 0) {
+Motion arm(const vegam::Parameterizer& trajectory, Eigen::Index first = 0) {
   return [&trajectory, first](double t) {
     return Vector(trajectory.evalSingle(std::min(t, trajectory.duration()), 0).segment(first, 6));
   };
