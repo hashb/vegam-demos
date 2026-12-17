@@ -1,0 +1,28 @@
+cmake_minimum_required(VERSION 3.18)
+project(vegam_state_to_state LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+set(VEGAM_SOURCE_DIR "" CACHE PATH "vegam checkout with BoundaryConditions (vegam-topp3-dev)")
+set(RUCKIG_SOURCE_DIR "" CACHE PATH "Ruckig checkout (Community 0.19.6, commit 4b30fdc)")
+foreach(dir VEGAM_SOURCE_DIR RUCKIG_SOURCE_DIR)
+  if(NOT EXISTS "${${dir}}/CMakeLists.txt")
+    message(FATAL_ERROR "Set ${dir}")
+  endif()
+endforeach()
+
+set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
+set(VEGAM_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+add_subdirectory("${VEGAM_SOURCE_DIR}" vegam EXCLUDE_FROM_ALL)
+
+set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(BUILD_PYTHON_MODULE OFF CACHE BOOL "" FORCE)
+set(BUILD_CLOUD_CLIENT OFF CACHE BOOL "" FORCE)
+add_subdirectory("${RUCKIG_SOURCE_DIR}" ruckig EXCLUDE_FROM_ALL)
+
+add_executable(state_to_state state_to_state.cpp)
+target_link_libraries(state_to_state PRIVATE vegam::vegam ruckig::ruckig)

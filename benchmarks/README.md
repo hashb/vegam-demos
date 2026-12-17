@@ -168,4 +168,11 @@ on velocity, acceleration and any enabled torque limits. The CSV's
 differences across acceleration jumps depend on the diagnostic sampling
 resolution. The default is 4,001 evenly spaced checks per trajectory.
 
+## State-to-state prototype
+
+[`state-to-state/`](state-to-state/) measures a prototype of nonzero start and
+end states (Ruckig-style current and target states) in TOPPRA and TOPPRA3,
+against rest-to-rest and against Ruckig Community. It builds separately, with
+its own instructions.
+
 The suite uses [Apache 2.0](LICENSE) with [attribution](NOTICE).
