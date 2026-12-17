@@ -84,7 +84,7 @@ int main() {
     options.algorithm = vegam::PlanOptions::Algorithm::TOPPRA3;
     options.gridpoints = Eigen::Map<const Vector>(grid.data(), static_cast<Eigen::Index>(grid.size()));
     const vegam::PlanResult result = planOrThrow(path, limits, options);
-    const vegam::Parametrizer& trajectory = *result.trajectory;
+    const vegam::Parameterizer& trajectory = *result.trajectory;
 
     // Travel speed (along the seam) on 10 ms samples, weighted by the length welded.
     const Samples s = sample(trajectory, 0.01);

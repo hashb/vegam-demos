@@ -13,7 +13,7 @@ function engineLabel([name, , url]) {
 
 const phases = [
   ['Preprocessing', 'preprocessing_ms', 'pre'],
-  ['Solving', 'parametrization_ms', 'solve'],
+  ['Solving', 'parameterization_ms', 'solve'],
   ['Construction', 'construction_ms', 'construct'],
   ['Sampling', 'postprocessing_ms', 'post'],
 ];
@@ -154,7 +154,7 @@ function bars(rows) {
     `<span style="--color:var(--${color})">${label}</span>`).join('');
   const stock = rows.find(r => r.engine === 'toppra_cpp');
   const construction = stock.output === 'cubic' ? 'fit the cubic spline' : 'construct the constant-acceleration trajectory';
-  $('phaseNote').textContent = `At ${stock.grid_points} points, stock TOPPRA C++ took ${stock.parametrization_ms.toFixed(3)} ms to solve for path speeds and ${stock.construction_ms.toFixed(3)} ms to ${construction}.`;
+  $('phaseNote').textContent = `At ${stock.grid_points} points, stock TOPPRA C++ took ${stock.parameterization_ms.toFixed(3)} ms to solve for path speeds and ${stock.construction_ms.toFixed(3)} ms to ${construction}.`;
   $('stacks').innerHTML = rows.map(row => {
     const total = phases.reduce((sum, [, key]) => sum + row[key], 0);
     const pieces = phases.map(([label, key, color]) => {

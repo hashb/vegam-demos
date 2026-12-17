@@ -221,7 +221,7 @@ struct Samples {
   std::size_t size() const { return static_cast<std::size_t>(t.size()); }
 };
 
-inline Samples sample(const vegam::Parametrizer& trajectory, double dt) {
+inline Samples sample(const vegam::Parameterizer& trajectory, double dt) {
   Samples out;
   trajectory.sampleAtCycle(dt, out.t, out.q, out.qd, out.qdd, out.qddd);
   Vector sd, sdd, sddd;

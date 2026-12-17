@@ -49,7 +49,7 @@ def test_vertical_legs_and_scaled_limits(case):
 def test_trial_and_summary(output):
     rows = [trial("vegam", case, output, 81) for case in CASES]
     for r in rows:
-        assert r["solving_ms"] == pytest.approx(r["parametrization_ms"] + r["construction_ms"])
+        assert r["solving_ms"] == pytest.approx(r["parameterization_ms"] + r["construction_ms"])
         assert r["compute_ms"] == pytest.approx(r["preprocessing_ms"] + r["solving_ms"] + r["postprocessing_ms"])
         assert r["samples"] == len(sample_times(r["duration_s"]))
     assert len(aggregate(rows, per_path=True)) == len(CASES)

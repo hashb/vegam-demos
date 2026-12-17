@@ -209,7 +209,7 @@ export function createPlanner({ vegam }) {
   }
 
   // ---------------------------------------------------------------------------
-  // Time parametrization.
+  // Time parameterization.
 
   // Piecewise-constant scale over the path: zones [s0, s1, value], lowest
   // value where they overlap, OFF elsewhere.

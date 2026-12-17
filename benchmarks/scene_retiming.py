@@ -31,7 +31,7 @@ TOLERANCE = 1.01
 
 
 def chord_spline(cls, waypoints, *, native=False):
-    """Clamped cubic spline through the waypoints, parametrized on [0, 1] by
+    """Clamped cubic spline through the waypoints, parameterized on [0, 1] by
     the cumulative joint-space distance."""
     d = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(waypoints, axis=0), axis=1))]
     ss = d / d[-1]

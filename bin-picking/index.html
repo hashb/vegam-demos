@@ -176,7 +176,7 @@
     <p><b class="toppra">TOPPRA</b> limits velocity and acceleration. Its acceleration can jump between intervals. <b class="vegam">vegam</b> uses TOPPRA3 to limit jerk, the rate of change of acceleration. Gentler changes can cost extra motion time.</p>
     <p>Both solvers run in vegam’s WebAssembly module with the same enabled speed and acceleration limits. Jerk controls affect vegam only. Top-down carry keeps the suction cup pointing down from grasp through release, with free rotation about its axis.</p>
     <p>Plots estimate jerk from the change in acceleration over 4 ms. This captures jumps but depends on sampling. The bars compare the largest tool jerk before each release, or the whole motion for an empty approach. Choose “Carry only” to stop both traces at their respective releases. Each curve starts at zero seconds. Shading and limits follow the active planner.</p>
-    <p>Projected throughput includes a 150 ms grip and excludes loading and planning delays. Solve time covers time parametrization alone. These are simulated results for the current path.</p>
+    <p>Projected throughput includes a 150 ms grip and excludes loading and planning delays. Solve time covers time parameterization alone. These are simulated results for the current path.</p>
   </dialog>
   <script type="module" src="main.js"></script>
 </body>

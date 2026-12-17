@@ -105,7 +105,7 @@ int main() {
     const auto path = vegam::PiecewisePolyPath::cubicSpline(waypoints, positions, "not-a-knot");
     options.gridpoints = gridOf(positions, captures);
     const vegam::PlanResult result = planOrThrow(path, limits, options);
-    const vegam::Parametrizer& trajectory = *result.trajectory;
+    const vegam::Parameterizer& trajectory = *result.trajectory;
 
     // Blur and camera speed at the moment of each capture.
     double worstBlur = 0, slowest = 1e9, fastest = 0;

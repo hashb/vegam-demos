@@ -71,7 +71,7 @@ int main() {
               "camera jerk [m/s3]");
   for (const auto& [name, result] : {std::pair<const char*, const vegam::PlanResult&>{"timed", timed},
                                      {"fastest", fastest}, {"joints only", jointsOnly}}) {
-    const vegam::Parametrizer& trajectory = *result.trajectory;
+    const vegam::Parameterizer& trajectory = *result.trajectory;
     const Samples s = sample(trajectory, 0.004);
     double image = 0, peakJerk = 0;
     for (std::size_t i = 0; i < s.size(); ++i) {

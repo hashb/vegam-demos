@@ -65,7 +65,7 @@ through Python, including both C++ bindings.
 | Phase | Included work |
 |---|---|
 | Preprocessing | Create the grid, fit the natural cubic input path, evaluate derivatives, form the scaled joint constraints and initialize the solver. |
-| Solving | Compute the rest-to-rest speed profile (`parametrization_ms`). |
+| Solving | Compute the rest-to-rest speed profile (`parameterization_ms`). |
 | Construction | Fit the cubic spline or construct the constant-acceleration trajectory (`construction_ms`). |
 | Sampling | Create one time array and evaluate **positions only** in one batch every 2 ms from zero. Include the exact endpoint once, even when the last interval is shorter. |
 
