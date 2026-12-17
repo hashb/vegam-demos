@@ -12,6 +12,8 @@ the scenes. The site is plain ES modules with no build step.
 to replay a UR5e transfer, inspect joint jerk and explore timing by grid size.
 The [UR5e benchmark](benchmarks/ur5e/) compares vegam, TOPPRA Python and
 two TOPPRA C++ builds from path construction through 2 ms position sampling.
+The [Ruckig-style comparison](benchmarks/compare/) measures vegam against
+Ruckig on state-to-state moves and against TOPPRA on random waypoint sets.
 Run [`make bench`](benchmarks/#reproduce) to measure all six workloads locally
 with vegam source access, or `make bench-plots` to redraw all seven plots from
 the published CSVs with just Make and [uv](https://docs.astral.sh/uv/).

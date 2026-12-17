@@ -66,6 +66,10 @@ the path tangent gives the joint acceleration step, independent of the jerk
 plot's sampling rate. Run `node tests/benchmarks-smoke.mjs` from
 the repository root to check the replays against the recorded results.
 
+For a comparison laid out like [Ruckig's benchmark page](https://docs.ruckig.com/benchmark.html),
+see **[vegam vs Ruckig and TOPPRA](compare/)**: state-to-state moves against Ruckig Community
+and random waypoint sets against TOPPRA C++ and Python. Run it with `make bench-compare`.
+
 Start with the **[UR5e comparison](ur5e/)** for matched cubic and constant-acceleration
 trajectories across vegam, TOPPRA Python and two TOPPRA C++ builds.
 The five studies below isolate different questions. All links show measured
