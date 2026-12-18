@@ -29,12 +29,10 @@ function readSettings() {
     layers: Number($('layers-n').value),
     pull: Math.max(10, Number($('pull').value)),
     shear: Math.max(5, Number($('shear').value)),
-    friction: $('friction').checked,
-    derating: $('derating').checked,
   };
 }
 // Settings that change the fixed limits (all but the case mass).
-const tuneKey = (s) => JSON.stringify([s.pattern, s.layers, s.pull, s.shear, s.friction, s.derating]);
+const tuneKey = (s) => JSON.stringify([s.pattern, s.layers, s.pull, s.shear]);
 const planKey = (s) => JSON.stringify([tuneKey(s), s.mixed || s.mass]);
 
 function bindPanel(onChange) {

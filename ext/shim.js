@@ -61,15 +61,14 @@ const installVegamExt = () => {
   const C = M.Constraints.prototype;
   // Joint torque limits with RNEA inverse dynamics of `model` (copied, with
   // its current payload). `limit`: one value per joint (symmetric) or
-  // [lower, upper]. `options`: { fs, fv, torqueSpeedSlope } (Coulomb and
-  // viscous friction, motor derating), each a number or one per joint.
+  // [lower, upper]. Friction is not modeled: leave headroom for it in `limit`.
   // `scale`: { s, v }, a piecewise-linear factor on the limits along the path.
-  C.jointTorque = function (model, limit, options, scale) {
-    M.ext_jointTorque(this, model, limit, opt(options), opt(scale));
+  C.jointTorque = function (model, limit, scale) {
+    M.ext_jointTorque(this, model, limit, opt(scale));
   };
-  // Limits on d(tau)/dt (third order, selects TOPPRA3). `options`: { fv }.
-  C.jointTorqueRate = function (model, limit, options, scale) {
-    M.ext_jointTorqueRate(this, model, limit, opt(options), opt(scale));
+  // Limits on d(tau)/dt (third order, selects TOPPRA3).
+  C.jointTorqueRate = function (model, limit, scale) {
+    M.ext_jointTorqueRate(this, model, limit, opt(scale));
   };
   // Cup pull and shear limits of a vacuum gripper holding the payload of a
   // model: grip = new vegam.SuctionGrip(model, { cups: [[x, y], ...], pull, shear }).

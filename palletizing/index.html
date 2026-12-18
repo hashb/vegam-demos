@@ -133,12 +133,6 @@
           <label class="lim">Pull limit<input type="number" id="pull" aria-label="Pull limit per cup" value="45" step="5" min="10"> N</label>
           <label class="lim">Shear limit<input type="number" id="shear" aria-label="Shear limit per cup" value="22" step="2" min="5"> N</label>
         </details>
-        <details>
-          <summary>Torque model</summary>
-          <label class="switch">Joint friction<input type="checkbox" id="friction"></label>
-          <label class="switch">Motor derating<input type="checkbox" id="derating"></label>
-          <p class="foot">Illustrative values: Coulomb and viscous friction, and rated torque falling with joint speed.</p>
-        </details>
         <div class="foot" id="plan-info">UR5 · RNEA · WebAssembly</div>
       </form>
     </aside>
@@ -165,7 +159,7 @@
     <p><b class="m-fixed">Fixed</b> limits are the usual way. Joint accelerations and jerks are scaled down once, until the heaviest case (7 kg) at the hardest placement stays within the motor torques and the cup forces. Every lighter case and closer placement then runs at that speed too.</p>
     <p><b class="m-torque">Torque + grip</b> gives vegam the dynamics instead. The joint torques come from the robot's inertia and the case’s mass (recursive Newton-Euler). The cup forces come from the force and moment needed to move the case. Each move runs as fast as the motors and the cups allow, for that case and that placement.</p>
     <p><b class="m-max">Untuned</b> uses the robot’s fastest joint limits and ignores the payload. Heavy cases ask for more torque than the motors have, and a case falls when a cup is pulled or sheared past its limit.</p>
-    <p>The torque model and the cup constraint are C++ extensions built into vegam’s WebAssembly module, without changing vegam. The inertias are approximate ROS-Industrial UR5 values, and friction and motor derating are illustrative.</p>
+    <p>The torque model and the cup constraint are C++ extensions built into vegam’s WebAssembly module, without changing vegam. The inertias are approximate ROS-Industrial UR5 values. Friction is not modeled, so leave headroom in the torque limits on a real robot.</p>
   </dialog>
   <script type="module" src="main.js"></script>
 </body>

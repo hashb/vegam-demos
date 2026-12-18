@@ -177,40 +177,31 @@ std::function<Vector(const Vector&, const Vector&, const Vector&)> rnea(const Ro
   };
 }
 
-// jointTorque(model, limit, { fs, fv, torqueSpeedSlope }, scale).
-void jointTorque(ConstraintsJS& limits, const RobotModelPtr& model, const em::val& limit,
-                 const em::val& options, const em::val& scale) {
-  if (!model) throw std::invalid_argument("jointTorque: model is null");
-  const int n = model->dof();
+// Torque limits of `model` from `limit` (see torqueBounds), scaled by `scale`.
+constraint::Limits torqueLimits(const em::val& limit, int dof, const em::val& scale) {
   Vector lower, upper;
-  torqueBounds(limit, n, lower, upper);
-  constraint::JointTorqueOptions opt;
-  if (isSet(options)) {
-    opt.friction_coeffs = perJoint(options["fs"], n, "fs");
-    opt.viscous_coeffs = perJoint(options["fv"], n, "fv");
-    opt.torque_speed_slope = perJoint(options["torqueSpeedSlope"], n, "torqueSpeedSlope");
-  }
+  torqueBounds(limit, dof, lower, upper);
+  const constraint::Limits limits(lower, upper);
   auto fn = piecewiseLinear(scale);
-  limits.items.push_back(
-      fn ? std::make_shared<constraint::JointTorque>(rnea(*model), lower, upper, fn, opt)
-         : std::make_shared<constraint::JointTorque>(rnea(*model), lower, upper, opt));
+  return fn ? limits.scaled(fn) : limits;
 }
 
-// jointTorqueRate(model, limit, { fv }, scale): d(tau)/dt of the same RNEA,
+// jointTorque(model, limit, scale). Friction is not modeled: leave headroom for it in `limit`.
+void jointTorque(ConstraintsJS& limits, const RobotModelPtr& model, const em::val& limit,
+                 const em::val& scale) {
+  if (!model) throw std::invalid_argument("jointTorque: model is null");
+  limits.items.push_back(
+      std::make_shared<constraint::JointTorque>(rnea(*model), torqueLimits(limit, model->dof(), scale)));
+}
+
+// jointTorqueRate(model, limit, scale): d(tau)/dt of the same RNEA,
 // differentiated by vegam with finite differences. Third order (TOPPRA3).
 void jointTorqueRate(ConstraintsJS& limits, const RobotModelPtr& model, const em::val& limit,
-                     const em::val& options, const em::val& scale) {
+                     const em::val& scale) {
   if (!model) throw std::invalid_argument("jointTorqueRate: model is null");
-  const int n = model->dof();
-  Vector lower, upper;
-  torqueBounds(limit, n, lower, upper);
-  constraint::JointTorqueRateOptions opt;
-  if (isSet(options)) opt.viscous_coeffs = perJoint(options["fv"], n, "fv");
   const constraint::JointTorqueRate::InverseDynamics id = rnea(*model);
-  auto fn = piecewiseLinear(scale);
   limits.items.push_back(
-      fn ? std::make_shared<constraint::JointTorqueRate>(id, lower, upper, fn, opt)
-         : std::make_shared<constraint::JointTorqueRate>(id, lower, upper, opt));
+      std::make_shared<constraint::JointTorqueRate>(id, torqueLimits(limit, model->dof(), scale)));
 }
 
 // ---------------------------------------------------------------------------
@@ -327,8 +318,8 @@ void pushToolFrame(ConstraintsJS& limits, K kinematics, const em::val& limit, co
   auto axes = frameAxes(options);
   const Vector lim = frameLimit(limit, axes.size());
   auto fn = piecewiseLinear(scale);
-  limits.items.push_back(fn ? std::make_shared<C>(kinematics, lim, fn, std::move(axes))
-                            : std::make_shared<C>(kinematics, lim, std::move(axes)));
+  const constraint::Limits bounds(lim);
+  limits.items.push_back(std::make_shared<C>(kinematics, fn ? bounds.scaled(fn) : bounds, std::move(axes)));
 }
 
 void toolFrameVelocity(ConstraintsJS& limits, const RobotModelPtr& model, const em::val& limit,

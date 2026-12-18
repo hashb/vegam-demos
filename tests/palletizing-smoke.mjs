@@ -94,14 +94,6 @@ for (const pl of picks) {
   }
 }
 assert.ok(dropped > 0, 'the untuned limits overload the cups with heavy cases');
-// Friction and motor derating in the torque model: still within limits.
-// (Friction can also help braking, so the cycle is not always slower.)
-{
-  const plain = planner.planCycle(all[0], { ...s, mass: 7 }, 'torque');
-  const r = planner.planCycle(all[0], { ...s, mass: 7, friction: true, derating: true }, 'torque');
-  assert.ok(r.carry.torquePeak <= 1.01 && r.ret.torquePeak <= 1.01, 'with friction and derating');
-  console.log(`With friction and derating, 7 kg: ${r.cycleTime.toFixed(2)} s (without: ${plain.cycleTime.toFixed(2)} s)`);
-}
 // --- Collisions. ---
 {
   // The checker: the case may rest on the belt, but not sit inside a case.
