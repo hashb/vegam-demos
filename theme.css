@@ -36,3 +36,19 @@
   --tint: #1d314d;
   --shadow: 0 2px 5px #0002;
 }
+
+/* The vegam logo: the mark in brand blue and the wordmark in the text color.
+   Both masks share the logo's viewBox, so stacking them keeps the lockup
+   aligned. Its height follows the font size of the element it sits in. */
+.vegam-logo { position: relative; display: inline-block; height: 1em; aspect-ratio: 174.37 / 40.76; vertical-align: middle; }
+.vegam-logo::before, .vegam-logo::after {
+  content: ""; position: absolute; inset: 0;
+  -webkit-mask: url(assets/brand/vegam-logo-mask-mark.svg) center / contain no-repeat;
+  mask: url(assets/brand/vegam-logo-mask-mark.svg) center / contain no-repeat;
+  background: var(--vegam);
+}
+.vegam-logo::after {
+  -webkit-mask-image: url(assets/brand/vegam-logo-mask-text.svg);
+  mask-image: url(assets/brand/vegam-logo-mask-text.svg);
+  background: currentColor;
+}

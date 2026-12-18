@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/brand/vegam-logo-dark.svg">
+  <img src="assets/brand/vegam-logo.svg" alt="vegam" height="56">
+</picture>
+
 # vegam demos
 
 Browser demos of [vegam](https://github.com/hashb/vegam-topp3-dev), a fast,
