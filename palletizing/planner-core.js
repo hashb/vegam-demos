@@ -46,15 +46,9 @@ export const DEFAULT_SETTINGS = {
   layers: 3,
   pull: GRIPPER.pull,   // N per cup
   shear: GRIPPER.shear, // N per cup
-  friction: false,      // joint friction in the torque model
-  derating: false,      // motor torque-speed derating
   linearSpeed: 0.5,     // m/s, straight moves at the pick and the place
   tolerance: 0.1,       // rad, blend tolerance
 };
-
-// Illustrative values: the UR5's friction and motor curves are not published.
-export const FRICTION = { fs: [5, 5, 3, 1, 1, 1], fv: [2, 2, 1.5, 0.5, 0.5, 0.5] };
-export const DERATING = [10, 10, 10, 2, 2, 2];  // N m per rad/s
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const toolYaw = (q) => { const T = tcpPose(q); return Math.atan2(T[4], T[0]); };
@@ -228,13 +222,6 @@ export function createPlanner({ vegam }) {
     return { s: S, v: V };
   }
 
-  function torqueOptions(s) {
-    const o = {};
-    if (s.friction) Object.assign(o, FRICTION);
-    if (s.derating) o.torqueSpeedSlope = DERATING;
-    return o;
-  }
-
   // Joint and tool limits of one move. `k` scales acceleration and jerk
   // (fixed limits); `mass` is the case on the gripper (0 on the return).
   function addLimits(c, { mode, mass, k, s, model, grip, sPos, labels }) {
@@ -247,7 +234,7 @@ export function createPlanner({ vegam }) {
     labels.forEach((l, j) => { if (l.linear) zones.push([sPos[j], sPos[j + 1], s.linearSpeed]); });
     if (zones.length) c.toolVelocityNorm(chain, 1.0, schedule(zones, s0, s1));
     if (mode === 'torque') {
-      c.jointTorque(model, LIMITS.torque, torqueOptions(s));
+      c.jointTorque(model, LIMITS.torque);
       if (mass > 0) c.suctionGrip(grip);
     }
   }
@@ -282,23 +269,16 @@ export function createPlanner({ vegam }) {
     }
   }
 
-  // Torque ratios (with friction and derating as in the constraint) and grip ratios.
-  function torqueRatios(smp, model, s) {
+  // Torque ratios (rigid-body dynamics, as in the constraint).
+  function torqueRatios(smp, model) {
     const tau = model.inverseDynamics(smp.q, smp.qd, smp.qdd);
-    const o = torqueOptions(s);
     const ratio = new Float64Array(tau.length);
-    for (let i = 0; i < tau.length; ++i) {
-      const j = i % DOF, qd = smp.qd[i];
-      let t = tau[i];
-      if (o.fs) t += o.fs[j] * Math.sign(qd) + o.fv[j] * qd;
-      const derate = o.torqueSpeedSlope ? o.torqueSpeedSlope[j] * Math.abs(qd) : 0;
-      ratio[i] = (Math.abs(t) + derate) / LIMITS.torque[j];
-    }
+    for (let i = 0; i < tau.length; ++i) ratio[i] = Math.abs(tau[i]) / LIMITS.torque[i % DOF];
     return { tau, ratio };
   }
 
   function peaks(smp, model, grip, s) {
-    const { ratio } = torqueRatios(smp, model, s);
+    const { ratio } = torqueRatios(smp, model);
     let torquePeak = 0, gripPeak = 0;
     for (const v of ratio) torquePeak = Math.max(torquePeak, v);
     if (grip) for (const v of grip.ratios(smp.q, smp.qd, smp.qdd)) gripPeak = Math.max(gripPeak, v);
@@ -308,7 +288,7 @@ export function createPlanner({ vegam }) {
   // Samples for playback and plots: joints, TCP, torque and grip ratios.
   function measure(smp, model, grip, s) {
     const n = smp.t.length, cups = GRIPPER.cups.length;
-    const { tau, ratio } = torqueRatios(smp, model, s);
+    const { tau, ratio } = torqueRatios(smp, model);
     const pull = new Float64Array(n), shear = new Float64Array(n), cupLoad = new Float64Array(n * cups);
     if (grip) {
       const g = grip.ratios(smp.q, smp.qd, smp.qdd);

@@ -50,12 +50,13 @@ const tau = model.inverseDynamics(q, qd, qdd);  // one or many samples
 const M = model.massMatrix(q);                  // dof x dof, row-major
 const T = model.toolPose(q);                    // 4x4 column-major
 
-// Joint torque limits, symmetric or [lower, upper], with optional Coulomb and
-// viscous friction and torque-speed derating, and a scale along the path.
+// Joint torque limits, symmetric or [lower, upper], with an optional scale
+// along the path. Rigid-body dynamics only: friction is not modeled, so leave
+// headroom in the limits.
 limits.jointTorque(model, UR5_TORQUE_LIMITS);
-limits.jointTorque(model, [lower, upper], { fs, fv, torqueSpeedSlope }, { s: [...], v: [...] });
+limits.jointTorque(model, [lower, upper], { s: [...], v: [...] });
 // d(tau)/dt limits (third order, selects TOPPRA3).
-limits.jointTorqueRate(model, rateLimits, { fv }, scale);
+limits.jointTorqueRate(model, rateLimits, scale);
 
 // Suction cups holding the model's payload: cup positions (x, y) in the tool
 // frame (z into the payload), per-cup pull and shear limits [N].
@@ -111,8 +112,7 @@ with 6 variables. There is one row per cup for pull, and four per cup for
 `|fx| + |fy| <= shear`.
 
 The extension uses vegam's `constraint::JointTorque` with the RNEA as its
-`inv_dyn` callback, so friction, derating, limit checks and the solvers are
-vegam's own. `jointTorqueRate` passes the same RNEA to
+`inv_dyn` callback, so the limit checks and the solvers are vegam's own. `jointTorqueRate` passes the same RNEA to
 `constraint::JointTorqueRate`, which differentiates it numerically.
 
 ### Tray friction
@@ -149,8 +149,11 @@ world-space compliance `C = J K⁻¹ Jᵀ`. The demo uses an illustrative cuttin
 force proportional to feed and opposite its direction. Deflection is linear
 in path speed for a fixed path position, so its magnitude gives an exact
 upper bound on squared path speed at each solver gridpoint. The motor torque
-needed to oppose the cutting force is linear in path speed. The optional
-cutting torque constraint adds it through the solver’s linear-velocity term.
+needed to oppose the cutting force is linear in path speed `s'`, which is not
+linear in the solver's variable `s'^2`. The optional cutting torque constraint
+replaces it with a tangent line, `s' <= s'^2/(2w) + w/2`, taken at the speed `w`
+where that row binds at zero path acceleration. The bound is exact at constant
+feed and conservative elsewhere, so the torque limit is never exceeded.
 It assumes linear joint compliance and uses rounded UR5 stiffness estimates.
 [UR5 stiffness model and contact-point Jacobian](https://www.mdpi.com/2075-1702/14/5/473)
 

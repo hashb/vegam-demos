@@ -10,7 +10,6 @@
 #include <stdexcept>
 #include <utility>
 #include <vegam/constraint.hpp>
-#include <vegam/constraint/joint_torque.hpp>
 #include <vegam/constraint/limit_functions.hpp>
 #include <vegam/geometric_path.hpp>
 
@@ -102,50 +101,101 @@ class ToolDeflection : public vegam::LinearConstraint {
   vegam::constraint::ScalarLimitFn m_engagement;
 };
 
-// Preserve the quadratic velocity terms in JointTorque. The motor torque
-// needed to oppose the cutting force is proportional to sqrt(x), so it is
-// supplied through the solver's separate linear-velocity term.
-class CuttingTorque : public vegam::constraint::JointTorque {
+// Joint torque limits with the reaction to the cutting force on top of the
+// rigid-body inverse dynamics. The cutting torque is P(s) * sd, linear in the
+// path speed sd = sqrt(x), which the canonical form a u + b x + c cannot hold.
+// Each row replaces sd by its tangent at the speed w where the row binds at
+// zero path acceleration, sd <= x / (2 w) + w / 2. The bound is exact at w
+// and conservative at every other speed, so a cruise limited by the cutting
+// torque keeps its exact speed; only accelerating through that limit costs a
+// little time. Rows on which the cutting torque helps drop it (also conservative).
+class CuttingTorque : public vegam::LinearConstraint {
  public:
   CuttingTorque(CutterCompliance::Ptr cutter, const VectorX& lower, const VectorX& upper,
                 vegam::constraint::ScalarLimitFn engagement = nullptr)
-      : JointTorque(lower, upper), m_cutter(std::move(cutter)), m_engagement(std::move(engagement)) {
-    if (!m_cutter || m_cutter->model().dof() != dof())
+      : LinearConstraint(2 * lower.size(), 2 * lower.size(), true, false, false),
+        m_cutter(std::move(cutter)), m_lower(lower), m_upper(upper), m_engagement(std::move(engagement)) {
+    if (!m_cutter || m_cutter->model().dof() != lower.size() || upper.size() != lower.size())
       throw std::invalid_argument("CuttingTorque: expected one torque limit per cutter joint");
+    if (!(m_lower.array() <= 0).all() || !(m_upper.array() >= 0).all())
+      throw std::invalid_argument("CuttingTorque: torque limits must contain zero");
   }
 
   bool isPositionDependent() const override { return static_cast<bool>(m_engagement); }
   bool hasStaticPart() const override { return true; }
 
-  void computeInverseDynamics(const VectorX& q, const VectorX& qd, const VectorX& qdd,
-                              VectorX& tau) const override {
-    m_cutter->model().inverseDynamics(q, qd, qdd, tau);
-  }
-
-  bool computeLinearVelocityTerm(const vegam::GeometricPath& path, const VectorX& gridpoints,
-                                 vegam::Vectors& Fv) const override {
-    const auto q = path.eval(gridpoints, 0), qs = path.eval(gridpoints, 1);
-    Fv.resize(q.size());
-    for (Eigen::Index i = 0; i < gridpoints.size(); ++i) {
-      const auto tau = m_cutter->processTorque(q[i], qs[i], engagementAt(gridpoints[i]));
-      Fv[i].resize(2 * dof());
-      Fv[i] << tau, -tau;
-    }
-    return true;
-  }
-
   void limitRatios(vegam::value_type s, const VectorX& q, const VectorX& qd, const VectorX& qdd,
                    const VectorX&, VectorX& ratios) const override {
     VectorX tau;
-    computeInverseDynamics(q, qd, qdd, tau);
+    m_cutter->model().inverseDynamics(q, qd, qdd, tau);
     tau += m_cutter->processTorque(q, qd, engagementAt(s));
-    checkTorques(tau);
-    boxRatios(tau, m_lower, m_upper, m_excludeZero, ratios);
+    boxRatios(tau, m_lower, m_upper, false, ratios);
+  }
+
+  std::ostream& print(std::ostream& os) const override {
+    return LinearConstraint::print(os << "CuttingTorque\n");
+  }
+
+ protected:
+  void computeParamsImpl(const vegam::GeometricPath& path, const VectorX& gridpoints,
+                         vegam::Vectors& a, vegam::Vectors& b, vegam::Vectors& c,
+                         vegam::Matrices& F, vegam::Vectors& g, vegam::Bounds&,
+                         vegam::Bounds&) const override {
+    const Eigen::Index n = m_lower.size();
+    if (path.dof() != n) throw std::invalid_argument("CuttingTorque: the path and cutter have different dof");
+    // Rows 0..n-1 bound +tau <= upper and rows n..2n-1 bound -tau <= -lower,
+    // each on its own copy of the torque, so that each gets its own tangent.
+    F[0].setZero();
+    F[0].topLeftCorner(n, n).setIdentity();
+    F[0].bottomRightCorner(n, n) = -MatrixX::Identity(n, n);
+    g[0] << m_upper, -m_lower;
+    const auto q = path.eval(gridpoints, 0), qs = path.eval(gridpoints, 1), qss = path.eval(gridpoints, 2);
+    const VectorX zero = VectorX::Zero(n);
+    VectorX c0, a0, b0;
+    for (std::size_t i = 0; i < q.size(); ++i) {
+      const RobotModel& model = m_cutter->model();
+      model.inverseDynamics(q[i], zero, zero, c0);
+      model.inverseDynamics(q[i], zero, qs[i], a0);
+      model.inverseDynamics(q[i], qs[i], qss[i], b0);
+      a0 -= c0;
+      b0 -= c0;
+      const VectorX p = m_cutter->processTorque(q[i], qs[i], engagementAt(gridpoints[static_cast<Eigen::Index>(i)]));
+      a[i] << a0, a0;
+      b[i] << b0, b0;
+      c[i] << c0, c0;
+      for (Eigen::Index j = 0; j < n; ++j) {
+        // Row "sign * tau_j <= limit": B x + P sd + C <= G at u = 0.
+        for (int side = 0; side < 2; ++side) {
+          const double sign = side == 0 ? 1 : -1, P = sign * p[j];
+          if (!(P > 0)) continue;
+          const double w = bindingSpeed(sign * b0[j], P, sign * c0[j], side == 0 ? m_upper[j] : -m_lower[j]);
+          const Eigen::Index r = j + side * n;
+          b[i][r] += sign * P / (2 * w);
+          c[i][r] += sign * P * w / 2;
+        }
+      }
+    }
   }
 
  private:
+  // The speed w > 0 at which B w^2 + P w + C = G (P > 0), the tangent point
+  // of the row. Without such a speed the row never binds at zero path
+  // acceleration and any tangent point is valid: take the vertex, or a unit speed.
+  static double bindingSpeed(double B, double P, double C, double G) {
+    constexpr double kMin = 1e-6;
+    const double D = C - G;
+    if (B == 0) return D < 0 ? std::max(-D / P, kMin) : kMin;
+    const double disc = P * P - 4 * B * D;
+    if (disc < 0) return B < 0 ? std::max(-P / (2 * B), kMin) : kMin;
+    // Positive root, written to avoid cancellation.
+    const double root = 2 * -D / (P + std::sqrt(disc));
+    if (root > 0) return std::max(root, kMin);
+    return B < 0 ? std::max(-P / (2 * B), kMin) : kMin;
+  }
+
   double engagementAt(double s) const { return m_engagement ? m_engagement(s) : 1; }
   CutterCompliance::Ptr m_cutter;
+  VectorX m_lower, m_upper;
   vegam::constraint::ScalarLimitFn m_engagement;
 };
 

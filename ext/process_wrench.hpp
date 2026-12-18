@@ -19,9 +19,8 @@ class ProcessTorque : public vegam::constraint::JointTorque {
  public:
   ProcessTorque(const RobotModel& model, const Vec3& forceTool, const Vec3& momentTool,
                 const VectorX& lower, const VectorX& upper,
-                vegam::constraint::ScalarLimitFn scale = nullptr,
-                vegam::constraint::JointTorqueOptions options = {})
-      : JointTorque(lower, upper, std::move(options)),
+                vegam::constraint::ScalarLimitFn scale = nullptr)
+      : JointTorque(vegam::constraint::Limits(lower, upper)),
         m_model(model),
         m_force(forceTool),
         m_moment(momentTool),
