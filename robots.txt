@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://demos.vegam.fyi/sitemap.xml
