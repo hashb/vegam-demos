@@ -48,7 +48,11 @@ def prepare(wp, kind, value, limits):
     if kind == "stop":
         return [algorithm.TOPPRA3(vegam.BlendedPath(wp[i : i + 2], tolerance=0.01), pcs) for i in range(len(wp) - 1)]
     if kind == "line":
-        return [algorithm.TOPPRA3(lines(wp), pcs, path_deviation=value)]
+        # Smooth on the grid TOPPRA3 proposes for the lines, and solve on it.
+        path = lines(wp)
+        grid = algorithm.TOPPRA3(path, pcs).gridpoints
+        options = vegam.PlanOptions(gridpoints=grid)
+        return [algorithm.TOPPRA3(vegam.smooth_path(path, value, grid), pcs, options=options)]
     if kind == "blend":
         path = vegam.BlendedPath(wp, tolerance=value)
     else:

@@ -15,7 +15,7 @@ int main() {
   const ToolPoint tip(robot);
 
   // Straight lines between the waypoints, with corners rounded within 0.05 rad.
-  const auto path = vegam::PiecewisePolyPath::blendedWaypoints(toVectors(data["waypoints"]), 0.05);
+  const auto path = vegam::PiecewisePolyPath::blendedWaypoints(toVectors(data["waypoints"]), Vector::Constant(1, 0.05));
 
   // UR5 joint limits of the demos.
   const Vector velocity = (Vector(6) << 3.15, 3.15, 3.15, 3.2, 3.2, 3.2).finished();

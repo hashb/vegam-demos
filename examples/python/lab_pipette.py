@@ -12,7 +12,7 @@ the joint motion: here, from a RobotModel whose tool frame is the tip.
 import numpy as np
 
 import vegam
-from common import RobotModel, load_data, sample
+from common import RobotModel, checked, load_data, sample
 from vegam import constraint
 
 data = load_data("lab_pipette")
@@ -38,7 +38,7 @@ for limit_tip in (False, True):
     if limit_tip:
         limits.append(constraint.ToolJerkNorm(tip.tool_jerk, TIP_JERK))
 
-    result = vegam.plan(path, limits, cycle_time=TICK, raise_errors=True)
+    result = checked(vegam.plan(path, limits, cycle_time=TICK))
 
     # Check the tip on the 4 ms samples the controller would get.
     s = sample(result.trajectory, TICK)

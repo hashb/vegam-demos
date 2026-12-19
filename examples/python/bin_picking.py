@@ -21,7 +21,7 @@ no jerk limits).
 import numpy as np
 
 import vegam
-from common import RobotModel, load_data, sample, zone_scale
+from common import RobotModel, checked, load_data, sample, zone_scale
 from vegam import constraint
 
 data = load_data("bin_picking")
@@ -59,7 +59,7 @@ for jerk_limited in (True, False):
     if jerk_limited:
         limits.append(constraint.JointJerk(jerk, scale=zone_scale(carry_jerk, start, end, 1)))
         limits.append(constraint.ToolJerkNorm(tcp.tool_jerk, 40.0, scale=zone_scale(carry, start, end, OFF)))
-    result = vegam.plan(path, limits, algorithm="toppra3" if jerk_limited else "toppra", raise_errors=True)
+    result = checked(vegam.plan(path, limits, algorithm="toppra3" if jerk_limited else "toppra"))
     trajectory = result.trajectory
 
     # Peak TCP acceleration and jerk while carrying, on 4 ms samples.

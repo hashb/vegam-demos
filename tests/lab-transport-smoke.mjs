@@ -45,8 +45,6 @@ function slideTest(scale) {
     return result.duration;
   } finally {
     result?.trajectory?.delete();
-    result?.path?.delete();
-    result?.bestAttempt?.delete();
     limits.delete();
   }
 }

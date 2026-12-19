@@ -279,8 +279,6 @@ export function createDrillingPlanner(vegam) {
       );
     } finally {
       result?.trajectory?.delete();
-      result?.bestAttempt?.delete();
-      result?.path?.delete();
       limits.delete();
       path.delete();
     }
@@ -348,8 +346,6 @@ export function createDrillingPlanner(vegam) {
         offset += result.duration;
       } finally {
         result?.trajectory?.delete();
-        result?.bestAttempt?.delete();
-        result?.path?.delete();
         limits.delete();
         path.delete();
       }

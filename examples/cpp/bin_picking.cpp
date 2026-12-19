@@ -27,7 +27,7 @@ int main() {
   const json& segments = data["segments"];  // segment i: waypoint i to i + 1
   const std::size_t release = data["release"];
 
-  const auto path = vegam::PiecewisePolyPath::blendedWaypoints(waypoints, 0.15);
+  const auto path = vegam::PiecewisePolyPath::blendedWaypoints(waypoints, Vector::Constant(1, 0.15));
   const Vector sw = path->waypointPositions();  // path position of each waypoint
   const double start = sw[0], end = sw[sw.size() - 1];
   const double OFF = 100;  // the factor that switches a limit off
@@ -57,12 +57,14 @@ int main() {
     // Limits given as 1 and scaled along the path take their value from the zones.
     Constraints limits{std::make_shared<JointVelocity>(velocity),
                        std::make_shared<JointAcceleration>(acceleration),
-                       std::make_shared<ToolVelocityNorm>(tcp.velocity(), 1.0, zoneScale(speed, start, end, OFF)),
-                       std::make_shared<ToolAccelerationNorm>(tcp.acceleration(), 4.0,
-                                                              zoneScale(carry, start, end, OFF))};
+                       std::make_shared<ToolVelocityNorm>(tcp.velocity(),
+                                                          scaledLimit(1.0, zoneScale(speed, start, end, OFF))),
+                       std::make_shared<ToolAccelerationNorm>(tcp.acceleration(),
+                                                              scaledLimit(4.0, zoneScale(carry, start, end, OFF)))};
     if (jerkLimited) {
-      limits.push_back(std::make_shared<JointJerk>(jerk, zoneScale(carryJerk, start, end, 1)));
-      limits.push_back(std::make_shared<ToolJerkNorm>(tcp.jerk(), 40.0, zoneScale(carry, start, end, OFF)));
+      limits.push_back(std::make_shared<JointJerk>(Limits(jerk).scaled(zoneScale(carryJerk, start, end, 1))));
+      limits.push_back(
+          std::make_shared<ToolJerkNorm>(tcp.jerk(), scaledLimit(40.0, zoneScale(carry, start, end, OFF))));
     }
     vegam::PlanOptions options;
     options.algorithm = jerkLimited ? vegam::PlanOptions::Algorithm::TOPPRA3 : vegam::PlanOptions::Algorithm::TOPPRA;

@@ -34,18 +34,14 @@ export function raster(vegam, spacing, tolerance) {
     passes.push({ first, last: S.length - 1, direction });
     line(direction * (EDGE + LEAD), z);
   }
-  // Smooth the 2D raster in the panel plane so pathDeviation is specified
+  // Smooth the 2D raster in the panel plane so the corner tolerance is specified
   // in metres and the gun follows the door profile at a fixed axial distance. Only the geometry
   // is reused. Both robot plans below compute their own timing.
   const rasterPath = vegam.Path.cubicSpline(points, 2, 'not-a-knot', S);
-  const bounds = new vegam.Constraints();
   let rounded;
   try {
-    bounds.jointVelocity([1, 1]);
-    bounds.jointAcceleration([1, 1]);
-    rounded = vegam.plan(rasterPath, bounds, { gridpoints: S, algorithm: 'toppra', pathDeviation: tolerance });
-    if (!rounded.ok) throw new Error(rounded.message);
-    const yz = rounded.path.eval(S, 0);
+    rounded = rasterPath.smooth(tolerance, S);
+    const yz = rounded.eval(S, 0);
     const Q = S.map((_, i) => {
       const [y, z] = yz.subarray(2 * i, 2 * i + 2);
       const point = [doorDepth(y, z) - STANDOFF, y, z];
@@ -57,11 +53,8 @@ export function raster(vegam, spacing, tolerance) {
     });
     return { S, Q, passes };
   } finally {
-    rounded?.path?.delete();
-    rounded?.trajectory?.delete();
-    rounded?.bestAttempt?.delete();
+    rounded?.delete();
     rasterPath.delete();
-    bounds.delete();
   }
 }
 
@@ -123,7 +116,7 @@ export function createSprayPlanner(vegam) {
       if (!result.ok) throw new Error(result.status + ' ' + result.message);
       const { trajectory, duration } = result;
       const times = passes.map(({ first, last, direction }) =>
-        [crossing(result.path, S[first], direction, -EDGE), crossing(result.path, S[last], direction, EDGE)]
+        [crossing(path, S[first], direction, -EDGE), crossing(path, S[last], direction, EDGE)]
           .map(s => trajectory.timeAtPathPosition(s)));
       const { q, qd, qdd, qddd, t, s } = trajectory.sample(SAMPLE_DT);
       const tool = chain.toolStates(q, qd, qdd, qddd);
@@ -138,9 +131,7 @@ export function createSprayPlanner(vegam) {
       const move = { q, t, s, xyz, feed, jerk, duration, passes: times };
       return Object.assign(move, measureFilm(move));
     } finally {
-      result?.path?.delete();
       result?.trajectory?.delete();
-      result?.bestAttempt?.delete();
       limits.delete();
     }
   }

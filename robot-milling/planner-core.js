@@ -144,8 +144,6 @@ export function createMillingPlanner(vegam) {
       return { t, s, q: joint, xyz, speed, error, compliance, displacement, contact, passes, duration: result.duration, maxTorqueRatio };
     } finally {
       result?.trajectory?.delete();
-      result?.bestAttempt?.delete();
-      result?.path?.delete();
       limits.delete();
     }
   }

@@ -73,8 +73,6 @@ export function createPipettePlanner(vegam) {
       return { t, s, q, tool, speed, accel, jerk, duration: result.duration, drip: loaded ? dripCue(t, tool, jerk) : null };
     } finally {
       result?.trajectory?.delete();
-      result?.bestAttempt?.delete();
-      result?.path?.delete();
       limits.delete();
       path.delete();
     }

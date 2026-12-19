@@ -20,7 +20,7 @@ speed at 0.5 m/s.
 import numpy as np
 
 import vegam
-from common import JointTorque, RobotModel, load_data, sample, zone_scale
+from common import JointTorque, RobotModel, checked, load_data, sample, zone_scale
 from vegam import constraint
 
 # Joint limits of the cell: datasheet speeds, and the fastest accelerations
@@ -128,7 +128,7 @@ def plan_move(move, mode, k=1.0, dt=0.004):
         limits.append(JointTorque(model, TORQUE))  # vegam's JointTorque, all points in one call (common.py)
         if carrying:
             limits.append(grip)
-    result = vegam.plan(path, limits, algorithm="toppra3", raise_errors=True)
+    result = checked(vegam.plan(path, limits, algorithm="toppra3"))
 
     s = sample(result.trajectory, dt)
     torque = np.max(np.abs(model.inverse_dynamics(s.q, s.qd, s.qdd)) / TORQUE)

@@ -124,13 +124,19 @@ class SuctionGrip : public vegam::LinearConstraint {
         m_scale(std::move(scale)) {}
 
   bool isPositionDependent() const override { return static_cast<bool>(m_scale); }
-  bool hasStaticPart() const override { return true; }  // gravity
+  // gravity
+  bool hasStaticPart(const vegam::GeometricPath&, const vegam::Vector&) const override {
+    return true;
+  }
 
-  void limitRatios(vegam::value_type s, const vegam::Vector& q, const vegam::Vector& qd,
-                   const vegam::Vector& qdd, const vegam::Vector&,
-                   vegam::Vector& ratios) const override {
-    const double k = m_scale ? m_scale(s) : 1.0;
-    ratios = m_grip->ratios(q, qd, qdd) / k;
+  void limitRatios(const Eigen::Ref<const vegam::Vector>& s, const Eigen::Ref<const vegam::Matrix>& q,
+                   const Eigen::Ref<const vegam::Matrix>& qd, const Eigen::Ref<const vegam::Matrix>& qdd,
+                   const Eigen::Ref<const vegam::Matrix>&, vegam::Matrix& ratios) const override {
+    ratios.resize(2 * m_grip->cups(), s.size());
+    for (Eigen::Index i = 0; i < s.size(); ++i) {
+      const double k = m_scale ? m_scale(s[i]) : 1.0;
+      ratios.col(i) = m_grip->ratios(q.col(i), qd.col(i), qdd.col(i)) / k;
+    }
   }
 
   std::ostream& print(std::ostream& os) const override {

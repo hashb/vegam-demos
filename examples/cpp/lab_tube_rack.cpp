@@ -33,7 +33,7 @@ int main() {
     for (const std::string move : {"carry", "return"}) {
       const bool carrying = move == "carry";
       const auto path = vegam::PiecewisePolyPath::blendedWaypoints(
-          toVectors(data["moves"][move]["waypoints"]), 0.075);
+          toVectors(data["moves"][move]["waypoints"]), Vector::Constant(1, 0.075));
 
       Constraints limits{std::make_shared<vegam::constraint::JointVelocity>(velocity),
                          std::make_shared<vegam::constraint::JointAcceleration>(acceleration),
@@ -43,7 +43,8 @@ int main() {
         // carrying, 16 on the way back. Any function of the position works.
         const double factor = carrying ? 1 : emptyScale;
         const vegam::constraint::ScalarLimitFn scale = [factor](double) { return factor; };
-        limits.push_back(std::make_shared<vegam::constraint::ToolJerkNorm>(tool.jerk(), toolJerk, scale));
+        limits.push_back(std::make_shared<vegam::constraint::ToolJerkNorm>(
+            tool.jerk(), vegam::constraint::scaledLimit(toolJerk, scale)));
         limits.push_back(std::make_shared<vegam_ext::TrayFriction>(tray, friction, scale));
       }
       const vegam::PlanResult result = planOrThrow(path, limits, options);

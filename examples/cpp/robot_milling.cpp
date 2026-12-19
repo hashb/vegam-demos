@@ -39,7 +39,8 @@ int main() {
   const ToolPoint spindle(robot);
   const auto cutter = std::make_shared<const CutterCompliance>(robot, stiffness, cuttingCoefficient);
   const auto path =
-      vegam::PiecewisePolyPath::blendedWaypoints(toVectors(data["waypoints"]), data["blend"].get<double>());
+      vegam::PiecewisePolyPath::blendedWaypoints(toVectors(data["waypoints"]),
+                                                 Vector::Constant(1, data["blend"].get<double>()));
   const Vector knots = path->waypointPositions();
   const double start = path->pathInterval()[0], end = path->pathInterval()[1];
 
@@ -80,8 +81,10 @@ int main() {
                        std::make_shared<JointAcceleration>(acceleration),
                        std::make_shared<ToolVelocityNorm>(spindle.velocity(), airSpeed),
                        std::make_shared<ToolAccelerationNorm>(spindle.acceleration(), 2.5),
-                       std::make_shared<ToolVelocity>(spindle.frameVelocity(), Vector::Constant(1, feed),
-                                                      piecewiseLinear(feedS, scale), ToolVelocity::Axes{0}),
+                       std::make_shared<ToolVelocity>(
+                           spindle.frameVelocity(),
+                           Limits(Vector::Constant(1, feed)).scaled(piecewiseLinear(feedS, scale)),
+                           ToolVelocity::Axes{0}),
                        std::make_shared<vegam_ext::CuttingTorque>(cutter, -torque, torque, engagement)};
     if (mode == "adaptive")
       limits.push_back(std::make_shared<vegam_ext::ToolDeflection>(cutter, tolerance, engagement));

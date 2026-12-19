@@ -13,7 +13,7 @@ both are relaxed with a scale along the path.
 import numpy as np
 
 import vegam
-from common import RobotModel, load_data, sample
+from common import RobotModel, checked, load_data, sample
 from vegam import constraint
 
 
@@ -94,7 +94,7 @@ for protect in (False, True):
             scale = lambda s, factor=factor: factor  # noqa: E731
             limits.append(constraint.ToolJerkNorm(tcp.tool_jerk, TOOL_JERK, scale=scale))
             limits.append(TrayFriction(tray, FRICTION, scale))
-        result = vegam.plan(path, limits, cycle_time=TICK, raise_errors=True)
+        result = checked(vegam.plan(path, limits, cycle_time=TICK))
 
         # Friction used: tangential over the most friction can hold (1 = sliding).
         s = sample(result.trajectory, TICK)

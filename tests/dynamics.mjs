@@ -96,7 +96,7 @@ function planWith(mass, extra = () => {}) {
   let peak = 0;
   for (let i = 0; i < tau.length; ++i) peak = Math.max(peak, Math.abs(tau[i]) / UR5_TORQUE_LIMITS[i % 6]);
   const out = { duration: r.duration, peak, model, smp, r };
-  r.trajectory.delete(); r.path.delete(); path.delete(); limits.delete();
+  r.trajectory.delete(); path.delete(); limits.delete();
   return out;
 }
 {
@@ -130,7 +130,7 @@ function planWith(mass, extra = () => {}) {
   assert.ok(r.ok, `${r.status}: ${r.message}`);
   assert.ok(r.maxLimitRatio <= 1.01, `torque-rate plan ratio ${r.maxLimitRatio}`);
   console.log(`Torque and torque-rate limits (TOPPRA3): ${r.duration.toFixed(3)} s, max limit ratio ${r.maxLimitRatio.toFixed(3)}`);
-  r.trajectory.delete(); r.path.delete(); path.delete(); limits.delete();
+  r.trajectory.delete(); path.delete(); limits.delete();
 
   // Process wrench torque: verify J^T F against finite differences of toolPose,
   // and check that processTorque enforces ID + scale(s) J^T F <= limit.
@@ -189,8 +189,8 @@ function planWith(mass, extra = () => {}) {
     assert.ok(peak <= 1.01, `sampled total torque ratio ${peak}`);
     assert.ok(r1.duration > r0.duration, `processTorque duration ${r1.duration} <= ${r0.duration}`);
     console.log(`Process wrench torque: ${r0.duration.toFixed(3)} s (no load) -> ${r1.duration.toFixed(3)} s (90 N wrench, peak ${peak.toFixed(3)})`);
-    r0.trajectory.delete(); r0.path.delete();
-    r1.trajectory.delete(); r1.path.delete();
+    r0.trajectory.delete();
+    r1.trajectory.delete();
     lim0.delete(); lim1.delete(); pwPath.delete(); m.delete();
   }
 

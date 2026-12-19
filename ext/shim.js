@@ -58,6 +58,13 @@ const installVegamExt = () => {
     return this._states(q, qd, opt(engagement));
   };
 
+  // path.smooth(tolerance, samples): smooth on the given path positions
+  // (vegam's own path.smooth(tolerance) chooses uniform samples).
+  const smooth = M.Path.prototype.smooth;
+  M.Path.prototype.smooth = function (tolerance, samples) {
+    return samples === undefined ? smooth.call(this, tolerance) : M.ext_smoothPath(this, tolerance, samples);
+  };
+
   const C = M.Constraints.prototype;
   // Joint torque limits with RNEA inverse dynamics of `model` (copied, with
   // its current payload). `limit`: one value per joint (symmetric) or

@@ -97,6 +97,16 @@ it. To switch payloads along a path (empty, then carrying), add one torque
 constraint per payload and turn each off where it does not apply with its
 `scale` (a large factor).
 
+### Path smoothing on given samples
+
+vegam's `path.smooth(tolerance)` smooths within a tube on uniform samples it
+picks itself. The extension adds an optional second argument, the path
+positions to smooth on (vegam's C++ `smoothPath(path, tolerance, samples)`):
+
+```js
+const rounded = path.smooth(0.004, S);  // tolerance per joint (or one for all), samples
+```
+
 ### Suction grip
 
 `SuctionGrip` is a new constraint, a `vegam::LinearConstraint` subclass ported

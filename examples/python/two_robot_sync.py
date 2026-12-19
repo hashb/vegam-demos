@@ -21,7 +21,7 @@ Four ways to time the same two joint paths:
 import numpy as np
 
 import vegam
-from common import RobotModel, load_data
+from common import RobotModel, checked, load_data
 from vegam import constraint
 
 VELOCITY = np.array([3.15, 3.15, 3.15, 3.2, 3.2, 3.2])
@@ -62,7 +62,7 @@ class Plan:
     def __init__(self, waypoints, blend, limits, duration=None):
         path = vegam.BlendedPath(waypoints, blend)
         self.waypoint_positions = path.waypoint_positions  # path position of each waypoint
-        self.trajectory = vegam.plan(path, limits, duration=duration, cycle_time=TICK, raise_errors=True).trajectory
+        self.trajectory = checked(vegam.plan(path, limits, duration=duration, cycle_time=TICK)).trajectory
         self.duration = self.trajectory.duration
 
     def time_at(self, i):

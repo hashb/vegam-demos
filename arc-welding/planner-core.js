@@ -384,9 +384,10 @@ export function createPlanner({ vegam }) {
       addLimits(c, mode, prog);
       const grid = gridOf(prog);
       const r = vegam.plan(path, c, { algorithm: 'toppra3', gridpoints: grid });
-      if (r.path) r.path.delete();
-      if (r.bestAttempt) r.bestAttempt.delete();
-      if (!r.ok) throw new Error(`${mode}: ${r.status} ${r.message}`);
+      if (!r.ok) {
+        r.trajectory?.delete();
+        throw new Error(`${mode}: ${r.status} ${r.message}`);
+      }
       const out = { mode, gridpoints: grid.length, duration: r.duration, computeTime: r.computeTime, limiting: r.limitingConstraint };
       out.arcs = prog.arcs.map((a) => ({
         seam: a.seam, length: a.length, on: r.trajectory.timeAtPathPosition(a.s0), off: r.trajectory.timeAtPathPosition(a.s1),

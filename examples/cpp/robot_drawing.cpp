@@ -55,7 +55,7 @@ Constraints limitsOf(const ToolPoint& pen, const ScalarLimitFn& speedScale, doub
   Constraints limits{std::make_shared<JointVelocity>(velocity), std::make_shared<JointAcceleration>(acceleration),
                      std::make_shared<JointJerk>(jerk)};
   if (!tool) return limits;
-  limits.push_back(speedScale ? std::make_shared<ToolVelocityNorm>(pen.velocity(), speed, speedScale)
+  limits.push_back(speedScale ? std::make_shared<ToolVelocityNorm>(pen.velocity(), scaledLimit(speed, speedScale))
                               : std::make_shared<ToolVelocityNorm>(pen.velocity(), speed));
   limits.push_back(std::make_shared<ToolAccelerationNorm>(pen.acceleration(), penAcceleration));
   limits.push_back(std::make_shared<ToolJerkNorm>(pen.jerk(), penJerk));
@@ -72,7 +72,8 @@ int main() {
   // the pen-up one, and rises to 0.75 m/s between strokes (the ramps start
   // 55 % of the way from the previous waypoint and end 45 % of the way to
   // the next).
-  const auto path = vegam::PiecewisePolyPath::blendedWaypoints(toVectors(data["waypoints"]), blend);
+  const auto path =
+      vegam::PiecewisePolyPath::blendedWaypoints(toVectors(data["waypoints"]), Vector::Constant(1, blend));
   const Vector knots = path->waypointPositions();
   const double ratio = airSpeed / drawSpeed;
   std::vector<double> s{path->pathInterval()[0]}, v{ratio};
@@ -103,7 +104,8 @@ int main() {
   Motion stops;
   for (const json& move : data["rest_to_rest"]) {
     const bool down = move["pen_down"];
-    const auto part = vegam::PiecewisePolyPath::blendedWaypoints(toVectors(move["waypoints"]), std::min(blend, 0.025));
+    const auto part = vegam::PiecewisePolyPath::blendedWaypoints(toVectors(move["waypoints"]),
+                                                                 Vector::Constant(1, std::min(blend, 0.025)));
     const vegam::PlanResult result =
         planOrThrow(part, limitsOf(pen, nullptr, down ? drawSpeed : airSpeed, true), options);
     const Samples smp = sample(*result.trajectory, tick);

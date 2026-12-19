@@ -19,7 +19,7 @@ Three ways to time the same drawing:
 import numpy as np
 
 import vegam
-from common import RobotModel, load_data, piecewise_linear, sample
+from common import RobotModel, checked, load_data, piecewise_linear, sample
 from vegam import constraint
 
 VELOCITY = [3.15, 3.15, 3.15, 3.2, 3.2, 3.2]
@@ -78,9 +78,7 @@ speed_scale = piecewise_linear(s + [end], v + [ratio])
 
 
 def blended(tool):
-    trajectory = vegam.plan(
-        path, limits_of(DRAW_SPEED, speed_scale, tool), cycle_time=TICK, raise_errors=True
-    ).trajectory
+    trajectory = checked(vegam.plan(path, limits_of(DRAW_SPEED, speed_scale, tool), cycle_time=TICK)).trajectory
     smp = sample(trajectory, TICK)
     pen_down = np.zeros(len(smp.s), bool)
     for down, up in data["strokes"]:
@@ -93,7 +91,7 @@ duration, parts = 0.0, []
 for move in data["rest_to_rest"]:
     part = vegam.BlendedPath(move["waypoints"], min(BLEND, 0.025))
     speed = DRAW_SPEED if move["pen_down"] else AIR_SPEED
-    trajectory = vegam.plan(part, limits_of(speed), cycle_time=TICK, raise_errors=True).trajectory
+    trajectory = checked(vegam.plan(part, limits_of(speed), cycle_time=TICK)).trajectory
     smp = sample(trajectory, TICK)
     first = 1 if parts else 0  # the first sample repeats the last one of the previous move
     parts.append(

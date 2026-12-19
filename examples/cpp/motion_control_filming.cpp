@@ -30,7 +30,7 @@ int main() {
   for (const json& p : data["points"]) points.push_back(toVec3(p));
   const double hero = data["hero"];  // path position of the hero pose
   const auto path = vegam::PiecewisePolyPath::cubicSpline(toVectors(data["waypoints"]), toVector(data["positions"]),
-                                                          "not-a-knot");
+                                                          {"not-a-knot", "not-a-knot"});
 
   const Vector velocity = (Vector(6) << 3.15, 3.15, 3.15, 3.2, 3.2, 3.2).finished();
   const Vector acceleration = (Vector(6) << 12, 12, 14, 20, 20, 20).finished();

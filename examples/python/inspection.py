@@ -22,7 +22,7 @@ All three keep the camera acceleration under 6 m/s^2 (ToolAccelerationNorm).
 import numpy as np
 
 import vegam
-from common import ImageVelocity, PinholeCamera, RobotModel, load_data, zone_scale
+from common import ImageVelocity, PinholeCamera, RobotModel, checked, load_data, zone_scale
 from vegam import constraint
 
 VELOCITY = [3.15, 3.15, 3.15, 3.2, 3.2, 3.2]
@@ -91,7 +91,7 @@ for mode in ("image", "tool"):
     if mode == "tool":
         limits.append(constraint.ToolVelocityNorm(robot.tool_velocity, 1.0, scale=zone_scale(speed_caps, 0, end, OFF)))
     path = vegam.SplineInterpolator(waypoints, positions, "not-a-knot")
-    result = vegam.plan(path, limits, algorithm="toppra3", gridpoints=grid_of(positions, captures), raise_errors=True)
+    result = checked(vegam.plan(path, limits, algorithm="toppra3", gridpoints=grid_of(positions, captures)))
     trajectory = result.trajectory
 
     # Blur and camera speed at the moment of each capture.
@@ -107,6 +107,6 @@ total = len(captures) * (SETTLE + EXPOSURE)
 for i0, i1 in zip(views, views[1:]):
     s = positions[i0 : i1 + 1] - positions[i0]
     path = vegam.SplineInterpolator(waypoints[i0 : i1 + 1], s, "not-a-knot")
-    result = vegam.plan(path, joint_and_camera(), algorithm="toppra3", gridpoints=grid_of(s, []), raise_errors=True)
+    result = checked(vegam.plan(path, joint_and_camera(), algorithm="toppra3", gridpoints=grid_of(s, [])))
     total += result.trajectory.duration
 print(f"{'stop':6s} {total:9.3f} {0:17.3f} {0:22.3f}..{0:.3f}")

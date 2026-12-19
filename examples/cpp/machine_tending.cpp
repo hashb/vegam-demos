@@ -69,7 +69,8 @@ int main() {
                        Vec3(transverse, transverse, blankMass * blankRadius * blankRadius / 2).asDiagonal());
     }
     const auto path =
-        vegam::PiecewisePolyPath::blendedWaypoints(toVectors(move["waypoints"]), data["blend"].get<double>());
+        vegam::PiecewisePolyPath::blendedWaypoints(toVectors(move["waypoints"]),
+                                                   Vector::Constant(1, data["blend"].get<double>()));
     const double start = path->pathInterval()[0], end = path->pathInterval()[1];
     const json& spans = move["slow_spans"];
     Constraints limits{
@@ -82,10 +83,11 @@ int main() {
       limits.push_back(std::make_shared<ToolVelocityNorm>(tcp.velocity(), freeSpeed));
       limits.push_back(std::make_shared<ToolAccelerationNorm>(tcp.acceleration(), freeAcceleration));
     } else {
-      limits.push_back(std::make_shared<ToolVelocityNorm>(tcp.velocity(), slowSpeed,
-                                                          doorwayScale(spans, start, end, slowSpeed, freeSpeed)));
+      limits.push_back(std::make_shared<ToolVelocityNorm>(
+          tcp.velocity(), scaledLimit(slowSpeed, doorwayScale(spans, start, end, slowSpeed, freeSpeed))));
       limits.push_back(std::make_shared<ToolAccelerationNorm>(
-          tcp.acceleration(), slowAcceleration, doorwayScale(spans, start, end, slowAcceleration, freeAcceleration)));
+          tcp.acceleration(),
+          scaledLimit(slowAcceleration, doorwayScale(spans, start, end, slowAcceleration, freeAcceleration))));
     }
 
     vegam::PlanOptions options;

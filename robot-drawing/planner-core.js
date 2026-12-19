@@ -222,8 +222,6 @@ export function createDrawingPlanner(vegam) {
       return extractSamples(t, q, qd, qdd, qddd, chain, penDown, windows, drawSpeed, solveMs);
     } finally {
       result?.trajectory?.delete();
-      result?.bestAttempt?.delete();
-      result?.path?.delete();
       limits.delete();
     }
   }
@@ -267,8 +265,6 @@ export function createDrawingPlanner(vegam) {
         offset += result.duration;
       } finally {
         result?.trajectory?.delete();
-        result?.bestAttempt?.delete();
-        result?.path?.delete();
         limits.delete();
         path.delete();
       }

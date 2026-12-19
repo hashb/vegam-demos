@@ -19,7 +19,7 @@ path positions in metres of gun travel):
 import numpy as np
 
 import vegam
-from common import RobotModel, load_data, piecewise_linear, sample
+from common import RobotModel, checked, load_data, piecewise_linear, sample
 from vegam import constraint
 
 VELOCITY = np.array([3.15, 3.15, 3.15, 3.2, 3.2, 3.2])
@@ -62,7 +62,7 @@ for controlled in (True, False):
         limits.append(constraint.ToolJerkNorm(nozzle.tool_jerk, GUN_JERK))
     else:
         limits.append(constraint.JointVelocity(VELOCITY, scale=door))
-    result = vegam.plan(path, limits, algorithm="toppra3", gridpoints=grid, cycle_time=0.004, raise_errors=True)
+    result = checked(vegam.plan(path, limits, algorithm="toppra3", gridpoints=grid, cycle_time=0.004))
 
     # Gun speed over the door and jerk everywhere, on 4 ms samples.
     smp = sample(result.trajectory, 0.004)

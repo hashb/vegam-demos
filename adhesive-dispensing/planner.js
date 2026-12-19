@@ -113,8 +113,6 @@ export function plan(vegam, points, target) {
         return sample(chain, contact, r.trajectory, gap);
       } finally {
         r?.trajectory?.delete();
-        r?.bestAttempt?.delete();
-        r?.path?.delete();
         limits.delete();
       }
     }

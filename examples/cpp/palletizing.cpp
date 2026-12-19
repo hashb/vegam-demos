@@ -44,7 +44,8 @@ struct Timed {
 };
 
 Move loadMove(const json& move, bool carrying) {
-  Move m{vegam::PiecewisePolyPath::blendedWaypoints(toVectors(move["waypoints"]), 0.1), {}, carrying};
+  Move m{vegam::PiecewisePolyPath::blendedWaypoints(toVectors(move["waypoints"]), Vector::Constant(1, 0.1)), {},
+         carrying};
   const Vector sw = m.path->waypointPositions();
   for (std::size_t i = 0; i < move["segments"].size(); ++i)
     if (move["segments"][i]["linear"]) m.straight.push_back({sw[Eigen::Index(i)], sw[Eigen::Index(i) + 1], 1});
@@ -73,8 +74,9 @@ Timed planMove(const Move& move, const RobotModel& robot, Mode mode, double k, d
       std::make_shared<JointAcceleration>(Vector(kAcceleration * scale)),
       std::make_shared<JointJerk>(Vector(kJerk * scale)),
       // Cup speed on the straight moves only (100 times the limit elsewhere).
-      std::make_shared<ToolVelocityNorm>(ToolPoint(model).velocity(), kLinearSpeed,
-                                         zoneScale(move.straight, interval[0], interval[1], 100))};
+      std::make_shared<ToolVelocityNorm>(
+          ToolPoint(model).velocity(),
+          scaledLimit(kLinearSpeed, zoneScale(move.straight, interval[0], interval[1], 100)))};
   if (mode == Mode::TorqueGrip) {
     limits.push_back(std::make_shared<JointTorque>(inverseDynamics, kTorque));
     if (move.carrying) limits.push_back(std::make_shared<vegam_ext::SuctionGrip>(grip));

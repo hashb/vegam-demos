@@ -37,17 +37,16 @@ def prepare(points, limits, density, jerk):
     from vegam import algorithm, constraint
 
     path = vegam.SplineInterpolator(points, np.linspace(0, 1, len(points)), bc_type="clamped")
-    grid = (
-        algorithm.TOPPRA3.propose_gridpoints(path)
-        if density == "auto"
-        else np.linspace(0, 1, int(density) * (len(points) - 1) + 1)
-    )
     pcs = [constraint.JointVelocity(limits[0]), constraint.JointAcceleration(limits[1])]
+    if density == "auto":  # the grid TOPPRA3 proposes, for both solvers
+        grid = algorithm.TOPPRA3(path, pcs).gridpoints
+    else:
+        grid = np.linspace(0, 1, int(density) * (len(points) - 1) + 1)
     if jerk:
-        return [algorithm.TOPPRA3(path, pcs + [constraint.JointJerk(limits[2])], gridpoints=grid)]
-    solver = algorithm.TOPPRA(path, pcs, gridpoints=grid)
-    solver.set_limit_enforcement(max_iterations=0)
-    return [solver]
+        options = vegam.PlanOptions(gridpoints=grid)
+        return [algorithm.TOPPRA3(path, pcs + [constraint.JointJerk(limits[2])], options=options)]
+    options = vegam.PlanOptions(gridpoints=grid, enforcement=vegam.LimitEnforcementOptions(max_iterations=0))
+    return [algorithm.TOPPRA(path, pcs, options=options)]
 
 
 def run(args):

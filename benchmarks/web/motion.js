@@ -98,8 +98,6 @@ function solve(vegam, path, gridpoints, jerk, acceleration, scale, scene = false
     return {...samples, duration, ms: computeTime * 1000};
   } finally {
     result?.trajectory?.delete();
-    result?.bestAttempt?.delete();
-    result?.path?.delete();
     limits.delete();
     path.delete();
   }
