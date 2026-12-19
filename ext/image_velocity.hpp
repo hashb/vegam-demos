@@ -137,12 +137,15 @@ class ImageVelocity : public vegam::LinearConstraint {
     return m_limit * k;
   }
 
-  void limitRatios(vegam::value_type s, const vegam::Vector& q, const vegam::Vector& qd,
-                   const vegam::Vector&, const vegam::Vector&, vegam::Vector& ratios) const override {
-    const double lim = limitAt(s);
-    const double v = m_camera->maxPixelSpeed(q, qd, m_points);
-    ratios.resize(1);
-    ratios[0] = lim > 0 ? v / lim : (v > 0 ? std::numeric_limits<double>::infinity() : 0.0);
+  void limitRatios(const Eigen::Ref<const vegam::Vector>& s, const Eigen::Ref<const vegam::Matrix>& q,
+                   const Eigen::Ref<const vegam::Matrix>& qd, const Eigen::Ref<const vegam::Matrix>&,
+                   const Eigen::Ref<const vegam::Matrix>&, vegam::Matrix& ratios) const override {
+    ratios.resize(1, s.size());
+    for (Eigen::Index i = 0; i < s.size(); ++i) {
+      const double lim = limitAt(s[i]);
+      const double v = m_camera->maxPixelSpeed(q.col(i), qd.col(i), m_points);
+      ratios(0, i) = lim > 0 ? v / lim : (v > 0 ? std::numeric_limits<double>::infinity() : 0.0);
+    }
   }
 
   std::ostream& print(std::ostream& os) const override {

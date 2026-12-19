@@ -87,7 +87,6 @@ def summarize(trials):
         for metric in (
             *METRICS,
             "grid_points",
-            "iterations",
             "duration_ratio",
             "jerk_tv",
             "max_pose_error",
@@ -119,5 +118,4 @@ def check_limits(solvers, trajectories, limits, count):
         if len(limits) == 3
         else int(max(peaks) <= 1.01),
         grid_points=sum(len(s.problem_data.gridpoints) for s in solvers),
-        iterations=sum(s.problem_data.enforcement_iterations for s in solvers),
     )

@@ -253,9 +253,10 @@ export function createPlanner({ vegam }) {
     try {
       addLimits(c, { mode, mass, k, s, model, grip, sPos, labels: move.labels });
       const r = vegam.plan(path, c, { algorithm: 'toppra3' });
-      if (r.path) r.path.delete();
-      if (r.bestAttempt) r.bestAttempt.delete();
-      if (!r.ok) throw new Error(`${mode}: ${r.status} ${r.message}`);
+      if (!r.ok) {
+        r.trajectory?.delete();
+        throw new Error(`${mode}: ${r.status} ${r.message}`);
+      }
       const out = { duration: r.duration, computeTime: r.computeTime };
       if (sample) Object.assign(out, measure(r.trajectory.sample(SAMPLE_DT), model, grip, s));
       else Object.assign(out, peaks(r.trajectory.sample(0.01), model, grip, s));

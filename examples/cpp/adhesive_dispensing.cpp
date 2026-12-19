@@ -67,7 +67,8 @@ int main() {
   const RobotModel contact = robotFromChain(contactChain);
 
   const Vectors waypoints = toVectors(data["waypoints"]);
-  const auto path = vegam::PiecewisePolyPath::cubicSpline(waypoints, toVector(data["positions"]), "not-a-knot");
+  const auto path =
+      vegam::PiecewisePolyPath::cubicSpline(waypoints, toVector(data["positions"]), {"not-a-knot", "not-a-knot"});
 
   const Vector velocity = (PI / 180) * (Vector(6) << 123, 115, 112, 179, 172, 219).finished();  // KR 210 data sheet
   const Vector acceleration = (Vector(6) << 3, 3, 3.5, 6, 6, 8).finished();

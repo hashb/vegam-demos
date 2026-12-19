@@ -20,7 +20,7 @@ The camera move is one cubic spline. Three plans of it:
 import numpy as np
 
 import vegam
-from common import ImageVelocity, PinholeCamera, RobotModel, load_data, sample
+from common import ImageVelocity, PinholeCamera, RobotModel, checked, load_data, sample
 from vegam import constraint
 
 VELOCITY = [3.15, 3.15, 3.15, 3.2, 3.2, 3.2]
@@ -52,7 +52,7 @@ shot = joints + [
 
 
 def plan(limits, duration=None):
-    return vegam.plan(path, limits, algorithm="toppra3", gridpoints=positions, duration=duration, raise_errors=True)
+    return checked(vegam.plan(path, limits, algorithm="toppra3", gridpoints=positions, duration=duration))
 
 
 fastest = plan(shot).trajectory

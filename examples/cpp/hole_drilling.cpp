@@ -81,8 +81,7 @@ int main() {
   // and joint torques with the drilling wrench, each with an optional scale.
   const auto frameSpeed = [&](double limit, ToolVelocity::Axes axes, const ScalarLimitFn& scale) {
     const Vector lim = Vector::Constant(Eigen::Index(axes.size()), limit);
-    return scale ? std::make_shared<ToolVelocity>(tip.frameVelocity(), lim, scale, axes)
-                 : std::make_shared<ToolVelocity>(tip.frameVelocity(), lim, axes);
+    return std::make_shared<ToolVelocity>(tip.frameVelocity(), scale ? Limits(lim).scaled(scale) : Limits(lim), axes);
   };
   const auto plunge = [&](ScalarLimitFn zScale, ScalarLimitFn lateralScale, ScalarLimitFn engagement) {
     return Constraints{

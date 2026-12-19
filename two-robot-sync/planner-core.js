@@ -115,8 +115,6 @@ function planSingle(vegam, flat, dof, blend, limits, duration = null) {
     return { path, res, knots, s0, s1 };
   } catch (err) {
     res?.trajectory?.delete();
-    res?.bestAttempt?.delete();
-    res?.path?.delete();
     path.delete();
     throw err;
   }
@@ -237,16 +235,12 @@ export function createDualArmPlanner(vegam) {
           } finally {
             for (const item of [stretchA, stretchB]) {
               item?.res?.trajectory?.delete();
-              item?.res?.bestAttempt?.delete();
-              item?.res?.path?.delete();
               item?.path?.delete();
             }
           }
         } finally {
           for (const item of [indA, indB]) {
             item.res.trajectory.delete();
-            item.res.bestAttempt?.delete();
-            item.res.path?.delete();
             item.path.delete();
           }
         }
@@ -303,8 +297,6 @@ export function createDualArmPlanner(vegam) {
           } finally {
             for (const item of [rawA, rawB, stA, stB]) {
               item?.res?.trajectory?.delete();
-              item?.res?.bestAttempt?.delete();
-              item?.res?.path?.delete();
               item?.path?.delete();
             }
           }
@@ -342,8 +334,6 @@ export function createDualArmPlanner(vegam) {
           );
         } finally {
           c12.res.trajectory.delete();
-          c12.res.bestAttempt?.delete();
-          c12.res.path?.delete();
           c12.path.delete();
         }
 

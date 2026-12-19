@@ -26,7 +26,7 @@ included: at the full feed it goes over the rating.
 import numpy as np
 
 import vegam
-from common import JointTorque, RobotModel, load_data, piecewise_linear, sample
+from common import JointTorque, RobotModel, checked, load_data, piecewise_linear, sample
 from vegam import constraint
 
 VELOCITY = [3.15, 3.15, 3.15, 3.2, 3.2, 3.2]
@@ -120,7 +120,7 @@ for mode in ("fixed fast", "fixed safe", "adaptive"):
     ]
     if mode == "adaptive":
         limits.append(ToolDeflection(cutter, TOLERANCE, engagement))
-    trajectory = vegam.plan(path, limits, algorithm="toppra", cycle_time=CYCLE, raise_errors=True).trajectory
+    trajectory = checked(vegam.plan(path, limits, algorithm="toppra", cycle_time=CYCLE)).trajectory
 
     cutting = sum(trajectory.time_at_path_position(b) - trajectory.time_at_path_position(a) for _, a, b, _ in passes)
     s = sample(trajectory, CYCLE)

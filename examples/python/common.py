@@ -1,6 +1,7 @@
 """Helpers shared by the Python examples.
 
 - ``load_data``: a demo's joint path and robot from ``../data/<name>.json``.
+- ``checked``: a ``vegam.plan`` result, raising if planning failed.
 - ``RobotModel``: a serial robot from the demos' chain format, with the tool
   point's position, velocity, acceleration and jerk (for vegam's tool
   constraints) and recursive Newton-Euler inverse dynamics (for its torque
@@ -28,6 +29,13 @@ DATA = Path(__file__).resolve().parent.parent / "data"
 def load_data(name):
     """The data file of a demo, written by ../export_paths.mjs."""
     return json.loads((DATA / f"{name}.json").read_text())
+
+
+def checked(result):
+    """``result`` of ``vegam.plan``, which reports failures as a status: raise if it failed."""
+    if not result.ok:
+        raise RuntimeError(f"{result.status.name}: {result.data.message}")
+    return result
 
 
 # ---------------------------------------------------------------------------

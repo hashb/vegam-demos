@@ -70,9 +70,12 @@ class ToolDeflection : public vegam::LinearConstraint {
 
   bool isPositionDependent() const override { return static_cast<bool>(m_engagement); }
 
-  void limitRatios(vegam::value_type s, const vegam::Vector& q, const vegam::Vector& qd,
-                   const vegam::Vector&, const vegam::Vector&, vegam::Vector& ratios) const override {
-    normRatio(deflection(s, q, qd), m_tolerance, ratios);
+  void limitRatios(const Eigen::Ref<const vegam::Vector>& s, const Eigen::Ref<const vegam::Matrix>& q,
+                   const Eigen::Ref<const vegam::Matrix>& qd, const Eigen::Ref<const vegam::Matrix>&,
+                   const Eigen::Ref<const vegam::Matrix>&, vegam::Matrix& ratios) const override {
+    ratios.resize(1, s.size());
+    for (Eigen::Index i = 0; i < s.size(); ++i)
+      ratios(0, i) = normRatio(deflection(s[i], q.col(i), qd.col(i)), m_tolerance);
   }
 
   std::ostream& print(std::ostream& os) const override {
@@ -122,14 +125,21 @@ class CuttingTorque : public vegam::LinearConstraint {
   }
 
   bool isPositionDependent() const override { return static_cast<bool>(m_engagement); }
-  bool hasStaticPart() const override { return true; }
+  bool hasStaticPart(const vegam::GeometricPath&, const vegam::Vector&) const override {
+    return true;
+  }
 
-  void limitRatios(vegam::value_type s, const VectorX& q, const VectorX& qd, const VectorX& qdd,
-                   const VectorX&, VectorX& ratios) const override {
+  void limitRatios(const Eigen::Ref<const vegam::Vector>& s, const Eigen::Ref<const vegam::Matrix>& q,
+                   const Eigen::Ref<const vegam::Matrix>& qd, const Eigen::Ref<const vegam::Matrix>& qdd,
+                   const Eigen::Ref<const vegam::Matrix>&, vegam::Matrix& ratios) const override {
+    ratios.resize(m_lower.size(), s.size());
     VectorX tau;
-    m_cutter->model().inverseDynamics(q, qd, qdd, tau);
-    tau += m_cutter->processTorque(q, qd, engagementAt(s));
-    boxRatios(tau, m_lower, m_upper, false, ratios);
+    for (Eigen::Index i = 0; i < s.size(); ++i) {
+      const VectorX qi = q.col(i), qdi = qd.col(i);
+      m_cutter->model().inverseDynamics(qi, qdi, qdd.col(i), tau);
+      tau += m_cutter->processTorque(qi, qdi, engagementAt(s[i]));
+      boxRatios(tau, m_lower, m_upper, false, ratios.col(i));
+    }
   }
 
   std::ostream& print(std::ostream& os) const override {

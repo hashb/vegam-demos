@@ -101,8 +101,9 @@ int main() {
         speedCaps.push_back({a, b, pixelSpeed * c.standoff / pinhole->fx()});
     }
     if (mode == "tool")
-      limits.push_back(std::make_shared<ToolVelocityNorm>(camera.velocity(), 1.0, zoneScale(speedCaps, 0, end, OFF)));
-    const auto path = vegam::PiecewisePolyPath::cubicSpline(waypoints, positions, "not-a-knot");
+      limits.push_back(
+          std::make_shared<ToolVelocityNorm>(camera.velocity(), scaledLimit(1.0, zoneScale(speedCaps, 0, end, OFF))));
+    const auto path = vegam::PiecewisePolyPath::cubicSpline(waypoints, positions, {"not-a-knot", "not-a-knot"});
     options.gridpoints = gridOf(positions, captures);
     const vegam::PlanResult result = planOrThrow(path, limits, options);
     const vegam::Parameterizer& trajectory = *result.trajectory;
@@ -131,7 +132,8 @@ int main() {
     const Vectors part(waypoints.begin() + i0, waypoints.begin() + i0 + n);
     const Vector s = positions.segment(i0, n).array() - positions[i0];
     options.gridpoints = gridOf(s, {});
-    total += planOrThrow(vegam::PiecewisePolyPath::cubicSpline(part, s, "not-a-knot"), jointAndCamera(), options)
+    total += planOrThrow(vegam::PiecewisePolyPath::cubicSpline(part, s, {"not-a-knot", "not-a-knot"}), jointAndCamera(),
+                         options)
                  .trajectory->duration();
   }
   std::printf("%-6s %9.3f %17.3f %22.3f..%.3f\n", "stop", total, 0.0, 0.0, 0.0);

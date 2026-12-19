@@ -80,8 +80,10 @@ int main() {
                        std::make_shared<JointAcceleration>(acceleration),
                        std::make_shared<ToolVelocityNorm>(spindle.velocity(), airSpeed),
                        std::make_shared<ToolAccelerationNorm>(spindle.acceleration(), 2.5),
-                       std::make_shared<ToolVelocity>(spindle.frameVelocity(), Vector::Constant(1, feed),
-                                                      piecewiseLinear(feedS, scale), ToolVelocity::Axes{0}),
+                       std::make_shared<ToolVelocity>(
+                           spindle.frameVelocity(),
+                           Limits(Vector::Constant(1, feed)).scaled(piecewiseLinear(feedS, scale)),
+                           ToolVelocity::Axes{0}),
                        std::make_shared<vegam_ext::CuttingTorque>(cutter, -torque, torque, engagement)};
     if (mode == "adaptive")
       limits.push_back(std::make_shared<vegam_ext::ToolDeflection>(cutter, tolerance, engagement));

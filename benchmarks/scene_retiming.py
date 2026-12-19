@@ -95,7 +95,7 @@ def options(parser):
         "--deviation",
         type=float,
         default=0.0,
-        help="also run TOPPRA3 with this path_deviation [rad] and check that its output path is collision-free",
+        help="also run TOPPRA3 on the path smoothed within this deviation [rad] and check that it is collision-free",
     )
     parser.add_argument("--samples", type=int, default=4001)
 
@@ -128,11 +128,11 @@ def prepare(method, points, limits, dynamics, args):
             )
         ]
     if method == "TOPPRA":
-        solver = algorithm.TOPPRA(path, pcs, gridpoints=grid)
-        solver.set_limit_enforcement(max_iterations=0)
-        return [solver]
-    deviation = args.deviation if method == "TOPPRA3 + deviation" else None
-    return [algorithm.TOPPRA3(path, pcs + [vg.JointJerk(j)], gridpoints=grid, path_deviation=deviation)]
+        options = vegam.PlanOptions(gridpoints=grid, enforcement=vegam.LimitEnforcementOptions(max_iterations=0))
+        return [algorithm.TOPPRA(path, pcs, options=options)]
+    if method == "TOPPRA3 + deviation":
+        path = vegam.smooth_path(path, args.deviation, grid)
+    return [algorithm.TOPPRA3(path, pcs + [vg.JointJerk(j)], options=vegam.PlanOptions(gridpoints=grid))]
 
 
 def check(module, env, limits, dynamics, count, method, solvers, trajectories):

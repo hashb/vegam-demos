@@ -216,9 +216,10 @@ export function createPlanner({ vegam }) {
       addLimits(c, mode, sub, s);
       const grid = mode === 'stop' ? gridOf({ S }, s, mode) : gridOf(tour, s, mode);
       const r = vegam.plan(path, c, { algorithm: 'toppra3', gridpoints: grid });
-      if (r.path) r.path.delete();
-      if (r.bestAttempt) r.bestAttempt.delete();
-      if (!r.ok) throw new Error(`${mode}: ${r.status} ${r.message}`);
+      if (!r.ok) {
+        r.trajectory?.delete();
+        throw new Error(`${mode}: ${r.status} ${r.message}`);
+      }
       return { r, grid: grid.length };
     } finally {
       c.delete();

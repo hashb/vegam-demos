@@ -10,19 +10,16 @@ void run(const Vectors& points, int intervals, int seed, int rep, const char* me
          bool enforce) {
   bench::Timer timer;
   auto path = PiecewisePolyPath::cubicSpline(points, Vector::LinSpaced(points.size(), 0, 1),
-                                             BoundaryCond::Clamped);
+                                             {BoundaryCond::Clamped, BoundaryCond::Clamped});
   LinearConstraintPtrs constraints{
       std::make_shared<constraint::JointVelocity>(Vector::Constant(6, 2.0)),
       std::make_shared<constraint::JointAcceleration>(Vector::Constant(6, 5.0))};
   if constexpr (std::is_same_v<Solver, algorithm::TOPPRA3>)
     constraints.push_back(std::make_shared<constraint::JointJerk>(Vector::Constant(6, 30.0)));
-  Solver solver(path, constraints);
-  solver.setIntervals(intervals);
-  if (!enforce) {
-    LimitEnforcementOptions options;
-    options.max_iterations = 0;
-    solver.setLimitEnforcement(options);
-  }
+  PlanOptions options;
+  options.intervals = intervals;
+  if (!enforce) options.enforcement.max_iterations = 0;
+  Solver solver(path, constraints, options);
   timer.ready = bench::Clock::now();
   if (solver.computePathParameterization() != ReturnCode::OK)
     throw std::runtime_error("Solver failed");

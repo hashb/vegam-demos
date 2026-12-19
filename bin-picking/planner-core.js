@@ -370,12 +370,10 @@ export function createPlanner({ vegam, vamp, limits }) {
     const r = vegam.plan(path, c, { algorithm: jerkLimited ? 'toppra3' : 'toppra' });
     c.delete();
     path.delete();
-    if (r.path) r.path.delete();
     if (!r.ok) {
-      if (r.bestAttempt) r.bestAttempt.delete();
+      r.trajectory?.delete();
       throw new Error(`${jerkLimited ? 'vegam' : 'TOPPRA'} ${r.status} ${r.message}`);
     }
-    if (r.bestAttempt) r.bestAttempt.delete();
     return { traj: r.trajectory, sPos, computeTime: r.computeTime, releaseZone };
   }
 

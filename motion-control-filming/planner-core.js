@@ -104,9 +104,7 @@ export function createFilmPlanner(vegam) {
       const heroPose = linkPoses(trajectory.evalAt(Float64Array.from([flash])).q.subarray(0, 6)).camera;
       return { duration: result.duration, t, s, q, xyz, motion, drift, jerk, angSpeed, heroPose, release, splash, flash };
     } finally {
-      result.path?.delete();
       result.trajectory?.delete();
-      result.bestAttempt?.delete();
     }
   }
 

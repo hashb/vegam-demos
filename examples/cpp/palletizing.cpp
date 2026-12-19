@@ -73,8 +73,9 @@ Timed planMove(const Move& move, const RobotModel& robot, Mode mode, double k, d
       std::make_shared<JointAcceleration>(Vector(kAcceleration * scale)),
       std::make_shared<JointJerk>(Vector(kJerk * scale)),
       // Cup speed on the straight moves only (100 times the limit elsewhere).
-      std::make_shared<ToolVelocityNorm>(ToolPoint(model).velocity(), kLinearSpeed,
-                                         zoneScale(move.straight, interval[0], interval[1], 100))};
+      std::make_shared<ToolVelocityNorm>(
+          ToolPoint(model).velocity(),
+          scaledLimit(kLinearSpeed, zoneScale(move.straight, interval[0], interval[1], 100)))};
   if (mode == Mode::TorqueGrip) {
     limits.push_back(std::make_shared<JointTorque>(inverseDynamics, kTorque));
     if (move.carrying) limits.push_back(std::make_shared<vegam_ext::SuctionGrip>(grip));

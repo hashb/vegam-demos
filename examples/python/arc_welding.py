@@ -22,7 +22,7 @@ path positions that run in metres along the seam):
 import numpy as np
 
 import vegam
-from common import RobotModel, load_data, sample, zone_scale
+from common import RobotModel, checked, load_data, sample, zone_scale
 from vegam import constraint
 
 VELOCITY = np.array([3.4, 3.05, 3.14, 6.28, 6.28, 9.6])  # FANUC M-20iA
@@ -77,7 +77,7 @@ for mode in ("frame", "norm", "joint"):
     elif mode == "norm":
         limits.append(constraint.ToolVelocityNorm(tcp.tool_velocity, 1.0, scale=speed_cap))
         limits.append(constraint.ToolJerkNorm(tcp.tool_jerk, TORCH_JERK, scale=seam))
-    result = vegam.plan(path, limits, algorithm="toppra3", gridpoints=grid, raise_errors=True)
+    result = checked(vegam.plan(path, limits, algorithm="toppra3", gridpoints=grid))
     trajectory = result.trajectory
 
     # Travel speed (along the seam) on 10 ms samples, weighted by the length welded.

@@ -37,17 +37,22 @@ class TrayFriction : public vegam::LinearConstraint {
   }
 
   bool isPositionDependent() const override { return static_cast<bool>(m_scale); }
-  bool hasStaticPart() const override { return true; }
+  bool hasStaticPart(const vegam::GeometricPath&, const vegam::Vector&) const override {
+    return true;
+  }
 
-  void limitRatios(vegam::value_type s, const vegam::Vector& q, const vegam::Vector& qd,
-                   const vegam::Vector& qdd, const vegam::Vector&,
-                   vegam::Vector& ratios) const override {
-    const double slack = allowance(s);
-    const auto force = m_model.toolMotion(q, qd, qdd).a;
-    // Normalize the signed distance from each linear bound. This also detects
-    // lift-off and works when a tilted tray cannot support a stationary object.
-    const double normalizer = std::max(m_reference + slack, 1e-9);
-    ratios = (1 + ((m_rows * force).array() - slack) / normalizer).max(0.0).matrix();
+  void limitRatios(const Eigen::Ref<const vegam::Vector>& s, const Eigen::Ref<const vegam::Matrix>& q,
+                   const Eigen::Ref<const vegam::Matrix>& qd, const Eigen::Ref<const vegam::Matrix>& qdd,
+                   const Eigen::Ref<const vegam::Matrix>&, vegam::Matrix& ratios) const override {
+    ratios.resize(kSides, s.size());
+    for (Eigen::Index i = 0; i < s.size(); ++i) {
+      const double slack = allowance(s[i]);
+      const auto force = m_model.toolMotion(q.col(i), qd.col(i), qdd.col(i)).a;
+      // Normalize the signed distance from each linear bound. This also detects
+      // lift-off and works when a tilted tray cannot support a stationary object.
+      const double normalizer = std::max(m_reference + slack, 1e-9);
+      ratios.col(i) = (1 + ((m_rows * force).array() - slack) / normalizer).max(0.0).matrix();
+    }
   }
 
   std::ostream& print(std::ostream& os) const override {

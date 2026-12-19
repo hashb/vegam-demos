@@ -39,7 +39,7 @@ int main() {
   const double margin = 0.003;    // m of path: the speed cap starts before the arc and ends after it
   const double OFF = 1e3;         // the factor that switches a limit off
 
-  const auto path = vegam::PiecewisePolyPath::cubicSpline(waypoints, positions, "not-a-knot");
+  const auto path = vegam::PiecewisePolyPath::cubicSpline(waypoints, positions, {"not-a-knot", "not-a-knot"});
 
   // Grid: the waypoints, and a few points either side of the arc start and
   // stop, where the limits change.
@@ -68,17 +68,19 @@ int main() {
   for (const std::string mode : {"frame", "norm", "joint"}) {
     Constraints limits{std::make_shared<JointAcceleration>(acceleration), std::make_shared<JointJerk>(jerk)};
     if (mode == "joint")
-      limits.push_back(std::make_shared<JointVelocity>(velocity, zoneScale({{s0, s1, jointScale}}, start, end, 1)));
+      limits.push_back(
+          std::make_shared<JointVelocity>(Limits(velocity).scaled(zoneScale({{s0, s1, jointScale}}, start, end, 1))));
     else
       limits.push_back(std::make_shared<JointVelocity>(velocity));
     if (mode == "frame") {
       // The cap on x only (axes {0}); the jerk limit on each of x, y and z.
-      limits.push_back(std::make_shared<ToolVelocity>(torch.frameVelocity(), Vector::Ones(1), speedCap,
+      limits.push_back(std::make_shared<ToolVelocity>(torch.frameVelocity(), Limits(Vector::Ones(1)).scaled(speedCap),
                                                       ToolVelocity::Axes{0}));
-      limits.push_back(std::make_shared<ToolJerk>(torch.frameJerk(), Vector::Constant(3, torchJerk), onSeam));
+      limits.push_back(
+          std::make_shared<ToolJerk>(torch.frameJerk(), Limits(Vector::Constant(3, torchJerk)).scaled(onSeam)));
     } else if (mode == "norm") {
-      limits.push_back(std::make_shared<ToolVelocityNorm>(tcp.velocity(), 1.0, speedCap));
-      limits.push_back(std::make_shared<ToolJerkNorm>(tcp.jerk(), torchJerk, onSeam));
+      limits.push_back(std::make_shared<ToolVelocityNorm>(tcp.velocity(), scaledLimit(1.0, speedCap)));
+      limits.push_back(std::make_shared<ToolJerkNorm>(tcp.jerk(), scaledLimit(torchJerk, onSeam)));
     }
     vegam::PlanOptions options;
     options.algorithm = vegam::PlanOptions::Algorithm::TOPPRA3;

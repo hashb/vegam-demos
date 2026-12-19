@@ -55,7 +55,7 @@ Constraints limitsOf(const ToolPoint& pen, const ScalarLimitFn& speedScale, doub
   Constraints limits{std::make_shared<JointVelocity>(velocity), std::make_shared<JointAcceleration>(acceleration),
                      std::make_shared<JointJerk>(jerk)};
   if (!tool) return limits;
-  limits.push_back(speedScale ? std::make_shared<ToolVelocityNorm>(pen.velocity(), speed, speedScale)
+  limits.push_back(speedScale ? std::make_shared<ToolVelocityNorm>(pen.velocity(), scaledLimit(speed, speedScale))
                               : std::make_shared<ToolVelocityNorm>(pen.velocity(), speed));
   limits.push_back(std::make_shared<ToolAccelerationNorm>(pen.acceleration(), penAcceleration));
   limits.push_back(std::make_shared<ToolJerkNorm>(pen.jerk(), penJerk));

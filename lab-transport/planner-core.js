@@ -88,8 +88,6 @@ export function createPlanner(vegam) {
       };
     } finally {
       result?.trajectory?.delete();
-      result?.bestAttempt?.delete();
-      result?.path?.delete();
       limits.delete();
       path.delete();
     }

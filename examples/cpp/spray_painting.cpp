@@ -45,7 +45,7 @@ int main() {
   for (Eigen::Index i = 1; i < positions.size(); ++i)
     grid.insert(grid.end(), {0.5 * (positions[i - 1] + positions[i]), positions[i]});
 
-  const auto path = vegam::PiecewisePolyPath::cubicSpline(waypoints, positions, "not-a-knot");
+  const auto path = vegam::PiecewisePolyPath::cubicSpline(waypoints, positions, {"not-a-knot", "not-a-knot"});
   std::printf("%-11s %9s %22s %20s %16s\n", "", "time [s]", "gun speed [mm/s]", "within 5% of speed",
               "gun jerk [m/s3]");
   for (const bool controlled : {true, false}) {
@@ -60,11 +60,12 @@ int main() {
     Constraints limits{std::make_shared<JointAcceleration>(acceleration), std::make_shared<JointJerk>(jerk)};
     if (controlled) {
       limits.push_back(std::make_shared<JointVelocity>(velocity));
-      limits.push_back(std::make_shared<ToolVelocity>(nozzle.frameVelocity(), Vector::Ones(1), piecewiseLinear(s, v),
+      limits.push_back(std::make_shared<ToolVelocity>(nozzle.frameVelocity(),
+                                                      Limits(Vector::Ones(1)).scaled(piecewiseLinear(s, v)),
                                                       ToolVelocity::Axes{0}));
       limits.push_back(std::make_shared<ToolJerkNorm>(nozzle.jerk(), gunJerk));
     } else {
-      limits.push_back(std::make_shared<JointVelocity>(velocity, piecewiseLinear(s, v)));
+      limits.push_back(std::make_shared<JointVelocity>(Limits(velocity).scaled(piecewiseLinear(s, v))));
     }
     vegam::PlanOptions options;
     options.algorithm = vegam::PlanOptions::Algorithm::TOPPRA3;

@@ -23,7 +23,7 @@ pieces within 10 % of it.
 import numpy as np
 
 import vegam
-from common import RobotModel, load_data, sample
+from common import RobotModel, checked, load_data, sample
 from vegam import constraint
 
 BEAD_SPEED = 0.3  # m/s, the nozzle speed the pump flow is sized for
@@ -65,9 +65,7 @@ for name, tool_limits in (("tool limits", True), ("joints only", False)):
             constraint.ToolAccelerationNorm(nozzle.tool_acceleration, 1.8),
             constraint.ToolJerkNorm(nozzle.tool_jerk, 18.0),
         ]
-    trajectory = vegam.plan(
-        path, limits, algorithm="toppra3", intervals=6 * len(waypoints), raise_errors=True
-    ).trajectory
+    trajectory = checked(vegam.plan(path, limits, algorithm="toppra3", intervals=6 * len(waypoints))).trajectory
 
     # Every 4 ms: bead laid so far, nozzle speed, and tilt of the nozzle from vertical.
     smp = sample(trajectory, 0.004)

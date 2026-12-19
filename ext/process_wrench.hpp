@@ -32,21 +32,28 @@ class ProcessTorque : public vegam::constraint::JointTorque {
   }
 
   bool isPositionDependent() const override { return static_cast<bool>(m_scale); }
-  bool hasStaticPart() const override { return true; }
+  bool hasStaticPart(const vegam::GeometricPath&, const vegam::Vector&) const override {
+    return true;
+  }
 
   void computeInverseDynamics(const VectorX& q, const VectorX& qd, const VectorX& qdd,
                               VectorX& tau) const override {
     m_model.inverseDynamics(q, qd, qdd, tau);
   }
 
-  void limitRatios(vegam::value_type s, const VectorX& q, const VectorX& qd, const VectorX& qdd,
-                   const VectorX&, VectorX& ratios) const override {
+  void limitRatios(const Eigen::Ref<const vegam::Vector>& s, const Eigen::Ref<const vegam::Matrix>& q,
+                   const Eigen::Ref<const vegam::Matrix>& qd, const Eigen::Ref<const vegam::Matrix>& qdd,
+                   const Eigen::Ref<const vegam::Matrix>&, vegam::Matrix& ratios) const override {
+    ratios.resize(dof(), s.size());
     VectorX tau;
-    computeInverseDynamics(q, qd, qdd, tau);
-    const double w = scaleAt(s);
-    if (w != 0) tau += w * m_model.wrenchTorque(q, m_force, m_moment);
-    checkTorques(tau);
-    boxRatios(tau, m_lower, m_upper, m_excludeZero, ratios);
+    for (Eigen::Index i = 0; i < s.size(); ++i) {
+      const VectorX qi = q.col(i);
+      computeInverseDynamics(qi, qd.col(i), qdd.col(i), tau);
+      const double w = scaleAt(s[i]);
+      if (w != 0) tau += w * m_model.wrenchTorque(qi, m_force, m_moment);
+      checkTorques(tau);
+      boxRatios(tau, m_lower, m_upper, m_excludeZero, ratios.col(i));
+    }
   }
 
  protected:

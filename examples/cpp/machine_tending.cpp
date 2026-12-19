@@ -82,10 +82,11 @@ int main() {
       limits.push_back(std::make_shared<ToolVelocityNorm>(tcp.velocity(), freeSpeed));
       limits.push_back(std::make_shared<ToolAccelerationNorm>(tcp.acceleration(), freeAcceleration));
     } else {
-      limits.push_back(std::make_shared<ToolVelocityNorm>(tcp.velocity(), slowSpeed,
-                                                          doorwayScale(spans, start, end, slowSpeed, freeSpeed)));
+      limits.push_back(std::make_shared<ToolVelocityNorm>(
+          tcp.velocity(), scaledLimit(slowSpeed, doorwayScale(spans, start, end, slowSpeed, freeSpeed))));
       limits.push_back(std::make_shared<ToolAccelerationNorm>(
-          tcp.acceleration(), slowAcceleration, doorwayScale(spans, start, end, slowAcceleration, freeAcceleration)));
+          tcp.acceleration(),
+          scaledLimit(slowAcceleration, doorwayScale(spans, start, end, slowAcceleration, freeAcceleration))));
     }
 
     vegam::PlanOptions options;

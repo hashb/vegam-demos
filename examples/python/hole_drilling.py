@@ -23,7 +23,7 @@ Three ways to time the same holes:
 import numpy as np
 
 import vegam
-from common import JointTorque, RobotModel, load_data, piecewise_linear, sample
+from common import JointTorque, RobotModel, checked, load_data, piecewise_linear, sample
 from vegam import constraint
 
 VELOCITY = [3.15, 3.15, 3.15, 3.2, 3.2, 3.2]
@@ -143,9 +143,7 @@ limits = drilling_limits(z.fn(), lateral.fn(), engagement.fn()) + [
     constraint.JointAcceleration([12, 12, 16, 22, 22, 22]),
     constraint.ToolAccelerationNorm(drill.tool_acceleration, DRILL_ACCELERATION),
 ]
-blended = measure(
-    vegam.plan(path, limits, algorithm="toppra", cycle_time=TICK, raise_errors=True).trajectory, engagement.fn()
-)
+blended = measure(checked(vegam.plan(path, limits, algorithm="toppra", cycle_time=TICK)).trajectory, engagement.fn())
 
 # Rest to rest: travel to the hover pose, approach, plunge, retract.
 stops = np.zeros(3)
@@ -167,16 +165,12 @@ for k, (hover, entry, bottom, out) in enumerate(holes):
             constraint.JointAcceleration([10, 10, 12, 18, 18, 18]),
             constraint.ToolAccelerationNorm(drill.tool_acceleration, DRILL_ACCELERATION),
         ]
-        r = measure(
-            vegam.plan(part, move_limits, algorithm="toppra", cycle_time=TICK, raise_errors=True).trajectory, cutting
-        )
+        r = measure(checked(vegam.plan(part, move_limits, algorithm="toppra", cycle_time=TICK)).trajectory, cutting)
         stops = np.array([stops[0] + r[0], max(stops[1], r[1]), max(stops[2], r[2])])
 
 # No wrench: fast joint limits only.
 joints_only = [constraint.JointVelocity(VELOCITY), constraint.JointAcceleration([22, 22, 28, 40, 40, 40])]
-fast = measure(
-    vegam.plan(path, joints_only, algorithm="toppra", cycle_time=TICK, raise_errors=True).trajectory, engagement.fn()
-)
+fast = measure(checked(vegam.plan(path, joints_only, algorithm="toppra", cycle_time=TICK)).trajectory, engagement.fn())
 
 print(f"{'':13s} {'time [s]':>9s} {'per hole [s]':>14s} {'peak torque':>12s} {'fastest plunge [mm/s]':>21s}")
 for name, (duration, torque, feed) in (("blended", blended), ("rest to rest", stops), ("no wrench", fast)):

@@ -49,13 +49,13 @@ Case generate(int dof, int count, bool smooth) {
 
 WaypointResult retime(const Case& c, bench::Timer& timer) {
   auto path = PiecewisePolyPath::cubicSpline(c.poses, Vector::LinSpaced(c.poses.size(), 0, 1),
-                                             BoundaryCond::Clamped);
+                                             {BoundaryCond::Clamped, BoundaryCond::Clamped});
   LinearConstraintPtrs limits{std::make_shared<constraint::JointVelocity>(c.v),
                               std::make_shared<constraint::JointAcceleration>(c.a),
                               std::make_shared<constraint::JointJerk>(c.j)};
   timer.ready = Clock::now();
   auto result = plan(path, limits);
-  if (!result.ok()) throw std::runtime_error(result.message);
+  if (!result.ok()) throw std::runtime_error(result.data.message);
   return {result.trajectory, result.trajectory->timesAtPathPositions(path->waypointPositions())};
 }
 

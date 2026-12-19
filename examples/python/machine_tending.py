@@ -15,7 +15,7 @@ same cycle time, a gentler move.
 import numpy as np
 
 import vegam
-from common import JointTorque, RobotModel, load_data, piecewise_linear, sample
+from common import JointTorque, RobotModel, checked, load_data, piecewise_linear, sample
 from vegam import constraint
 
 VELOCITY = [3.15, 3.15, 3.15, 3.2, 3.2, 3.2]
@@ -83,7 +83,7 @@ for move in data["moves"]:
         limits.append(constraint.ToolVelocityNorm(model.tool_velocity, FREE_SPEED))
         limits.append(constraint.ToolAccelerationNorm(model.tool_acceleration, FREE_ACCELERATION))
 
-    fastest = vegam.plan(path, limits, cycle_time=TICK, raise_errors=True).trajectory  # whole controller ticks
+    fastest = checked(vegam.plan(path, limits, cycle_time=TICK)).trajectory  # whole controller ticks
     torque, acc = peaks(fastest, model)
     blank = "yes" if move["loaded"] else ""
     print(f"{move['name']:17s} {blank:>7s} {fastest.duration:9.3f} {torque:12.2f} {acc:20.2f}")
@@ -93,7 +93,7 @@ for move in data["moves"]:
 
     if move["paced"]:
         # The same move, timed to take exactly as long as the machine.
-        paced = vegam.plan(path, limits, cycle_time=TICK, duration=pace_to, raise_errors=True).trajectory
+        paced = checked(vegam.plan(path, limits, cycle_time=TICK, duration=pace_to)).trajectory
         torque, acc = peaks(paced, model)
         print(f"{'  paced to CNC':17s} {'':>7s} {paced.duration:9.3f} {torque:12.2f} {acc:20.2f}")
         idle = max(0.0, pace_to - fastest.duration)

@@ -209,7 +209,7 @@ inline vegam::constraint::ScalarLimitFn zoneScale(const std::vector<Zone>& zones
 inline vegam::PlanResult planOrThrow(const vegam::GeometricPathPtr& path, const Constraints& constraints,
                                      const vegam::PlanOptions& options = {}) {
   vegam::PlanResult result = vegam::plan(path, constraints, options);
-  if (!result.ok()) throw std::runtime_error("planning failed: " + result.message);
+  if (!result.ok()) throw std::runtime_error("planning failed: " + result.data.message);
   return result;
 }
 

@@ -501,6 +501,16 @@ void processTorque(ConstraintsJS& limits, const RobotModelPtr& model, const em::
       piecewiseLinear(engagement)));
 }
 
+// ---------------------------------------------------------------------------
+// Path smoothing on given samples. vegam's path.smooth(tolerance) picks its
+// own uniform samples; the shim routes path.smooth(tolerance, samples) here.
+
+PathJS smoothPathOn(const PathJS& path, const em::val& tolerance, const em::val& samples) {
+  Vector d = toVector(tolerance);
+  if (d.size() == 1 && path.dof() > 1) d = Vector::Constant(path.dof(), d[0]);
+  return PathJS(smoothPath(path.path, d, toVector(samples)));
+}
+
 }  // namespace
 
 EMSCRIPTEN_BINDINGS(vegam_ext) {
@@ -553,4 +563,5 @@ EMSCRIPTEN_BINDINGS(vegam_ext) {
   em::function("ext_toolDeflection", &G<&toolDeflection>::call);
   em::function("ext_cuttingTorque", &G<&cuttingTorque>::call);
   em::function("ext_processTorque", &G<&processTorque>::call);
+  em::function("ext_smoothPath", &G<&smoothPathOn>::call);
 }

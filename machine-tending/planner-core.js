@@ -176,8 +176,6 @@ export function createPlanner({ vegam, vamp }) {
     } finally {
       for (const plan of [minimum, timed]) {
         plan?.trajectory?.delete();
-        plan?.bestAttempt?.delete();
-        plan?.path?.delete();
       }
       limits.delete();
       path.delete();
