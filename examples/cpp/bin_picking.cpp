@@ -27,7 +27,7 @@ int main() {
   const json& segments = data["segments"];  // segment i: waypoint i to i + 1
   const std::size_t release = data["release"];
 
-  const auto path = vegam::PiecewisePolyPath::blendedWaypoints(waypoints, Vector::Constant(1, 0.15));
+  const auto path = vegam::PiecewisePolyPath::blendedWaypoints(waypoints, 0.15);
   const Vector sw = path->waypointPositions();  // path position of each waypoint
   const double start = sw[0], end = sw[sw.size() - 1];
   const double OFF = 100;  // the factor that switches a limit off

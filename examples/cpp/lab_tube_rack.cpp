@@ -33,7 +33,7 @@ int main() {
     for (const std::string move : {"carry", "return"}) {
       const bool carrying = move == "carry";
       const auto path = vegam::PiecewisePolyPath::blendedWaypoints(
-          toVectors(data["moves"][move]["waypoints"]), Vector::Constant(1, 0.075));
+          toVectors(data["moves"][move]["waypoints"]), 0.075);
 
       Constraints limits{std::make_shared<vegam::constraint::JointVelocity>(velocity),
                          std::make_shared<vegam::constraint::JointAcceleration>(acceleration),

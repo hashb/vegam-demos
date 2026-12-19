@@ -90,7 +90,7 @@ int main() {
   };
 
   // Blended: the scales along the path, from the waypoints of each hole.
-  const auto path = vegam::PiecewisePolyPath::blendedWaypoints(waypoints, Vector::Constant(1, 0.036));
+  const auto path = vegam::PiecewisePolyPath::blendedWaypoints(waypoints, 0.036);
   const Vector knots = path->waypointPositions();
   const double start = path->pathInterval()[0], end = path->pathInterval()[1];
   const double air = airSpeed / plungeFeed, retract = retractSpeed / plungeFeed, lateralAir = airSpeed / lateralSpeed;
@@ -125,7 +125,7 @@ int main() {
     moves.push_back({"plunge", Vectors(waypoints.begin() + h[1].get<int>(), waypoints.begin() + h[2].get<int>() + 1)});
     moves.push_back({"retract", {waypoints[h[2].get<int>()], waypoints[h[3].get<int>()]}});
     for (const auto& [kind, points] : moves) {
-      const auto part = vegam::PiecewisePolyPath::blendedWaypoints(points, Vector::Constant(1, 0.015));
+      const auto part = vegam::PiecewisePolyPath::blendedWaypoints(points, 0.015);
       const double s0 = part->pathInterval()[0], s1 = part->pathInterval()[1];
       ScalarLimitFn cutting;
       Constraints moveLimits;

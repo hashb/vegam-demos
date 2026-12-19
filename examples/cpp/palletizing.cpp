@@ -44,8 +44,7 @@ struct Timed {
 };
 
 Move loadMove(const json& move, bool carrying) {
-  Move m{vegam::PiecewisePolyPath::blendedWaypoints(toVectors(move["waypoints"]), Vector::Constant(1, 0.1)), {},
-         carrying};
+  Move m{vegam::PiecewisePolyPath::blendedWaypoints(toVectors(move["waypoints"]), 0.1), {}, carrying};
   const Vector sw = m.path->waypointPositions();
   for (std::size_t i = 0; i < move["segments"].size(); ++i)
     if (move["segments"][i]["linear"]) m.straight.push_back({sw[Eigen::Index(i)], sw[Eigen::Index(i) + 1], 1});

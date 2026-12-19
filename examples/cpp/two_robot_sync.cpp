@@ -56,7 +56,7 @@ struct Plan {
 };
 
 Plan plan(const Vectors& waypoints, double blend, const Constraints& limits, double duration = 0) {
-  const auto path = vegam::PiecewisePolyPath::blendedWaypoints(waypoints, Vector::Constant(1, blend));
+  const auto path = vegam::PiecewisePolyPath::blendedWaypoints(waypoints, blend);
   vegam::PlanOptions options;
   options.cycle_time = TICK;
   options.duration = duration;  // 0: as fast as the limits allow

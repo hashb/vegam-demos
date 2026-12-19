@@ -39,8 +39,7 @@ int main() {
   const ToolPoint spindle(robot);
   const auto cutter = std::make_shared<const CutterCompliance>(robot, stiffness, cuttingCoefficient);
   const auto path =
-      vegam::PiecewisePolyPath::blendedWaypoints(toVectors(data["waypoints"]),
-                                                 Vector::Constant(1, data["blend"].get<double>()));
+      vegam::PiecewisePolyPath::blendedWaypoints(toVectors(data["waypoints"]), data["blend"].get<double>());
   const Vector knots = path->waypointPositions();
   const double start = path->pathInterval()[0], end = path->pathInterval()[1];
 

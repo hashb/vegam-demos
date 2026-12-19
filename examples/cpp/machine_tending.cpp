@@ -69,8 +69,7 @@ int main() {
                        Vec3(transverse, transverse, blankMass * blankRadius * blankRadius / 2).asDiagonal());
     }
     const auto path =
-        vegam::PiecewisePolyPath::blendedWaypoints(toVectors(move["waypoints"]),
-                                                   Vector::Constant(1, data["blend"].get<double>()));
+        vegam::PiecewisePolyPath::blendedWaypoints(toVectors(move["waypoints"]), data["blend"].get<double>());
     const double start = path->pathInterval()[0], end = path->pathInterval()[1];
     const json& spans = move["slow_spans"];
     Constraints limits{
